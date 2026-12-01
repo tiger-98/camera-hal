@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高通Camera HAL层开发项目实战 - 第29章 Treble架构与HIDL</title>
+    <style>
+@import url('https://fonts.loli.net/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+    --primary: #4db8a4;
+    --primary-dark: #3a9e8c;
+    --primary-light: #6fcfbe;
+    --accent: #45a899;
+    --accent-light: #a8e6db;
+    --gradient-main: linear-gradient(135deg, #4db8a4, #5ec6b4);
+    --gradient-soft: linear-gradient(135deg, #4db8a4 0%, #5ec6b4 50%, #7dd4c6 100%);
+    --gradient-header: linear-gradient(135deg, #4db8a4, #62c9b8, #7dd4c6);
+    --gradient-header-dark: linear-gradient(135deg, #2a7d6e, #358f7f, #4db8a4);
+    --bg-page: #f6f8fa;
+    --bg-white: #ffffff;
+    --bg-gray-50: #f8f9fb;
+    --bg-gray-100: #f0f2f5;
+    --bg-green-50: #edf9f5;
+    --bg-teal-50: #f0faf7;
+    --text-primary: #1f2937;
+    --text-secondary: #4b5563;
+    --text-muted: #9ca3af;
+    --border-light: #e5e7eb;
+    --border-default: #d1d5db;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
+    --shadow-card: 0 1px 3px rgba(0,0,0,0.05), 0 1px 2px rgba(0,0,0,0.03);
+    --shadow-card-hover: 0 4px 12px rgba(77,184,164,0.12), 0 2px 4px rgba(0,0,0,0.04);
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    background: var(--bg-page);
+    color: var(--text-primary);
+    font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", 'Segoe UI', sans-serif;
+    line-height: 1.8;
+    font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ━━━ 目录页 ━━━ */
+.catalog-container { max-width: 900px; margin: 0 auto; padding: 0 24px 30px; }
+
+.catalog-hero {
+    text-align: center; padding: 30px 30px 22px;
+    background: var(--gradient-header);
+    border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+    margin-bottom: 20px; position: relative; overflow: hidden;
+}
+.catalog-hero::before {
+    content: ''; position: absolute; top: -50%; right: -15%;
+    width: 260px; height: 260px;
+    background: radial-gradient(circle, rgba(255,255,255,0.12) 0%, transparent 70%);
+    border-radius: 50%;
+}
+.catalog-hero::after {
+    content: ''; position: absolute; bottom: -40%; left: -8%;
+    width: 180px; height: 180px;
+    background: radial-gradient(circle, rgba(255,255,255,0.08) 0%, transparent 70%);
+    border-radius: 50%;
+}
+.catalog-hero h1 { font-size: 26px; font-weight: 700; color: #fff; letter-spacing: 1px; margin-bottom: 8px; position: relative; z-index: 1; }
+.catalog-hero .subtitle { color: rgba(255,255,255,0.85); font-size: 18px; font-weight: 500; letter-spacing: 2px; position: relative; z-index: 1; }
+
+/* 统计数据条 */
+.stats-bar {
+    display: flex; justify-content: center; gap: 24px;
+    padding: 14px 20px; background: var(--bg-white);
+    border: 1px solid var(--border-light); border-radius: var(--radius-lg);
+    margin-bottom: 16px; box-shadow: var(--shadow-card);
+}
+.stats-item { text-align: center; }
+.stats-number { font-size: 22px; font-weight: 700; color: var(--primary); line-height: 1.2; }
+.stats-label { font-size: 12px; color: var(--text-muted); letter-spacing: 0.5px; }
+
+/* 4列网格 */
+.catalog-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+
+.catalog-card-link { text-decoration: none; color: inherit; display: block; }
+.catalog-card-link:visited { color: inherit; }
+
+.catalog-card {
+    background: var(--bg-white); border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg); padding: 14px 14px 10px;
+    transition: all 0.2s ease; box-shadow: var(--shadow-card);
+    display: flex; flex-direction: column; height: 100%;
+}
+.catalog-card:hover {
+    border-color: rgba(77,184,164,0.35);
+    box-shadow: var(--shadow-card-hover); transform: translateY(-2px);
+}
+
+.card-number {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; border-radius: 7px;
+    background: #fef0ef; color: #e8564a;
+    font-size: 12px; font-weight: 700; margin-bottom: 6px; flex-shrink: 0;
+}
+.card-title { font-size: 14px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px; line-height: 1.35; min-height: 38px; }
+.card-points { list-style: none; padding: 0; margin: 0 0 6px 0; flex-grow: 1; }
+.card-points li { font-size: 12px; color: var(--text-secondary); line-height: 1.4; padding: 1px 0 1px 14px; position: relative; }
+.card-points li::before { content: '▸'; position: absolute; left: 0; color: var(--primary); font-size: 12px; font-weight: 700; }
+.card-action {
+    display: inline-block; font-size: 12px; font-weight: 600; color: #fff;
+    background: var(--primary); padding: 4px 14px; border-radius: 4px;
+    margin-top: 6px; transition: background 0.2s; text-align: center;
+}
+.catalog-card:hover .card-action { background: var(--primary-dark); }
+
+/* ━━━ 章节内容页 ━━━ */
+.chapter-container { max-width: 880px; margin: 0 auto; padding: 48px 40px; background: var(--bg-white); }
+
+.chapter-header {
+    background: var(--gradient-header); border-radius: var(--radius-lg);
+    padding: 28px 32px; margin-bottom: 32px; position: relative; overflow: hidden;
+}
+.chapter-header::before {
+    content: ''; position: absolute; top: -60%; right: -15%;
+    width: 220px; height: 220px;
+    background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+    border-radius: 50%;
+}
+.chapter-header h2 { color: #fff; font-size: 22px; font-weight: 700; letter-spacing: 0.5px; position: relative; z-index: 1; }
+
+/* ── 导读卡片 ── */
+.chapter-guide {
+    background: var(--bg-white); border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg); overflow: hidden;
+    margin-bottom: 28px; box-shadow: var(--shadow-card);
+}
+.guide-meta {
+    display: flex; align-items: center; flex-wrap: wrap;
+    background: var(--bg-gray-50); border-bottom: 1px solid var(--border-light); padding: 0;
+}
+.guide-meta-item {
+    display: flex; align-items: center; gap: 6px;
+    padding: 11px 18px; font-size: 13px; color: var(--text-secondary);
+    border-right: 1px solid var(--border-light); white-space: nowrap; line-height: 1;
+}
+.guide-meta-item:last-child { border-right: none; }
+.guide-meta-item .meta-icon { font-size: 14px; flex-shrink: 0; }
+.guide-body { padding: 18px 24px 20px; }
+.guide-learn { margin-bottom: 14px; }
+.guide-learn-label {
+    font-size: 13px; font-weight: 700; color: var(--primary);
+    letter-spacing: 1.5px; margin-bottom: 8px; display: block;
+}
+.guide-learn-label::before {
+    content: ''; display: inline-block; width: 7px; height: 7px;
+    border-radius: 50%; background: var(--primary); margin-right: 8px; vertical-align: middle;
+}
+.guide-learn ul { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.guide-learn li { font-size: 14px; color: var(--text-secondary); line-height: 1.7; padding-left: 16px; position: relative; }
+.guide-learn li::before { content: '▸'; position: absolute; left: 0; color: var(--accent-light); font-weight: 700; font-size: 14px; }
+.guide-concepts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.guide-concepts-label {
+    font-size: 13px; font-weight: 700; color: var(--primary);
+    letter-spacing: 1.5px; margin-right: 4px;
+}
+.guide-concepts-label::before {
+    content: ''; display: inline-block; width: 7px; height: 7px;
+    border-radius: 50%; background: var(--primary); margin-right: 8px; vertical-align: middle;
+}
+.guide-concept-tag {
+    display: inline-block; background: var(--bg-green-50);
+    border: 1px solid rgba(77,184,164,0.2);
+    color: var(--primary-dark); padding: 3px 12px; border-radius: 14px;
+    font-size: 13px; font-weight: 500;
+}
+
+.chapter-content { padding: 0; }
+.chapter-content h3 {
+    color: var(--text-primary); font-size: 17px; font-weight: 700;
+    margin: 32px 0 14px 0; padding: 10px 16px;
+    background: var(--bg-green-50); border-left: 3px solid var(--primary);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+.chapter-content h4 {
+    color: var(--text-primary); font-size: 15px; font-weight: 600;
+    margin: 22px 0 10px 0; padding-bottom: 6px; border-bottom: 1px solid var(--border-light);
+}
+.chapter-content p { color: var(--text-secondary); line-height: 1.85; margin-bottom: 14px; text-align: justify; }
+.chapter-content ul, .chapter-content ol { margin: 12px 0 16px 0; padding-left: 22px; color: var(--text-secondary); }
+.chapter-content li { margin-bottom: 6px; line-height: 1.7; padding-left: 4px; }
+.chapter-content li::marker { color: var(--primary); font-weight: 600; }
+
+/* ── 核心概念 / 重点知识 ── */
+.concept-block {
+    background: var(--bg-green-50); border: 1px solid rgba(77,184,164,0.15);
+    border-radius: var(--radius-md); padding: 18px 22px; margin: 18px 0;
+}
+.concept-block h4 { color: var(--primary-dark); border-bottom: none; margin-top: 0; padding-bottom: 4px; }
+.key-point {
+    background: var(--bg-teal-50); border: 1px solid rgba(69,168,153,0.15);
+    border-radius: var(--radius-md); padding: 18px 22px; margin: 18px 0;
+}
+.key-point h4 { color: var(--accent); border-bottom: none; margin-top: 0; }
+
+/* ── 提示框 ── */
+.tip-box {
+    background: var(--bg-gray-50); border: 1px solid var(--border-light);
+    border-left: 3px solid var(--primary);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    padding: 14px 18px; margin: 18px 0;
+}
+.tip-box::before {
+    content: 'TIP'; display: inline-block; font-weight: 700; color: var(--primary);
+    font-size: 11px; letter-spacing: 2px; margin-bottom: 5px;
+    padding: 1px 7px; background: var(--bg-green-50); border-radius: 3px;
+}
+.tip-box.warning { border-left-color: #f59e0b; background: #fffbeb; }
+.tip-box.warning::before { content: 'CAUTION'; color: #d97706; background: #fef3c7; }
+.tip-box.important { border-left-color: #ef4444; background: #fef2f2; }
+.tip-box.important::before { content: 'IMPORTANT'; color: #dc2626; background: #fee2e2; }
+
+/* ── 代码块 + 语法高亮 ── */
+pre {
+    background: #1a2332; border-radius: var(--radius-md); margin: 18px 0;
+    overflow: hidden; border: 1px solid #243447;
+}
+pre .code-header {
+    background: #243447; padding: 7px 14px; font-size: 12px; color: #8ba4b8;
+    font-family: 'JetBrains Mono', monospace; border-bottom: 1px solid #2d4052;
+}
+pre code {
+    display: block; padding: 16px 20px;
+    font-family: 'JetBrains Mono', 'Consolas', monospace;
+    font-size: 13px; line-height: 1.6; color: #e2e8f0; overflow-x: auto;
+}
+pre code .kw { color: #c792ea; }
+pre code .str { color: #c3e88d; }
+pre code .cmt { color: #546e7a; font-style: italic; }
+pre code .num { color: #f78c6c; }
+pre code .func { color: #82aaff; }
+
+/* ── 表格 ── */
+table {
+    width: 100%; border-collapse: separate; border-spacing: 0;
+    margin: 20px 0; border-radius: var(--radius-md); overflow: hidden;
+    border: 1px solid var(--border-light); font-size: 14px;
+}
+thead th {
+    background: var(--gradient-header); color: #fff; font-weight: 600;
+    padding: 11px 16px; text-align: left; font-size: 13px;
+}
+tbody td { padding: 10px 16px; border-bottom: 1px solid var(--border-light); color: var(--text-secondary); line-height: 1.5; }
+tbody tr:nth-child(odd) { background: var(--bg-white); }
+tbody tr:nth-child(even) { background: var(--bg-gray-50); }
+tbody tr:hover { background: var(--bg-green-50); }
+tbody tr:last-child td { border-bottom: none; }
+
+/* ── 小结框 ── */
+.summary-box {
+    background: var(--bg-white); border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg); padding: 22px 26px; margin-top: 36px;
+    position: relative; box-shadow: var(--shadow-sm);
+}
+.summary-box::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--gradient-soft); border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+.summary-box h3 { color: var(--primary-dark) !important; border-left: none !important; background: none !important; padding: 0 !important; margin: 0 0 12px 0 !important; font-size: 15px !important; }
+.summary-box ul { list-style: none; padding-left: 0; margin-left: 0; }
+.summary-box li { padding-left: 20px; position: relative; color: var(--text-secondary); margin-bottom: 6px; }
+.summary-box li::before { content: '→'; position: absolute; left: 0; color: var(--primary); font-weight: 600; }
+
+/* ── 流程图 ── */
+.flowchart {
+    display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0;
+    margin: 20px 0; padding: 24px 20px; background: var(--bg-white);
+    border-radius: var(--radius-md); border: 1px solid var(--border-light);
+}
+.flow-step {
+    background: var(--bg-green-50); border: 1px solid rgba(77,184,164,0.2);
+    border-radius: var(--radius-sm); padding: 8px 16px; color: var(--primary-dark);
+    font-size: 13px; font-weight: 500; text-align: center; white-space: nowrap;
+}
+.flow-arrow { color: var(--primary-light); font-size: 18px; margin: 0 5px; flex-shrink: 0; }
+
+/* ── 时间线 ── */
+.timeline { position: relative; padding: 10px 0 10px 34px; margin: 20px 0; }
+.timeline::before {
+    content: ''; position: absolute; left: 9px; top: 0; bottom: 0; width: 2px;
+    background: linear-gradient(180deg, var(--primary), var(--accent)); border-radius: 1px;
+}
+.timeline-item {
+    position: relative; margin-bottom: 14px; padding: 12px 16px;
+    background: var(--bg-white); border-radius: var(--radius-sm); border: 1px solid var(--border-light);
+}
+.timeline-item::before {
+    content: ''; position: absolute; left: -29px; top: 16px; width: 10px; height: 10px;
+    border-radius: 50%; background: var(--primary); border: 2px solid var(--bg-page); z-index: 1;
+}
+.timeline-item .step-title { color: var(--primary-dark); font-weight: 600; margin-bottom: 3px; font-size: 14px; }
+.timeline-item p { font-size: 13px; color: var(--text-muted); margin-bottom: 0; }
+
+/* ── 对比区块 ── */
+.compare-block { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 20px 0; }
+.compare-item { background: var(--bg-white); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: 16px 18px; }
+.compare-item.pros { border-top: 3px solid var(--primary); }
+.compare-item.cons { border-top: 3px solid #f59e0b; }
+.compare-item h4 { margin-top: 0; padding-bottom: 5px; border-bottom: none; font-size: 14px; }
+
+/* ── 架构图（分层/分支结构） ── */
+.arch-diagram {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 20px; background: var(--bg-white);
+    border: 1px solid var(--border-light); border-radius: var(--radius-md); margin: 20px 0;
+}
+.arch-row { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.arch-node {
+    padding: 8px 18px; border-radius: var(--radius-sm);
+    font-size: 13px; font-weight: 600; text-align: center; min-width: 90px; line-height: 1.4;
+}
+.arch-node.primary { background: var(--bg-green-50); border: 2px solid var(--primary); color: var(--primary-dark); }
+.arch-node.secondary { background: #fff7ed; border: 2px solid #f59e0b; color: #b45309; }
+.arch-node.accent { background: #eff6ff; border: 2px solid #3b82f6; color: #1e40af; }
+.arch-connector { color: var(--text-muted); font-size: 20px; font-weight: 700; flex-shrink: 0; }
+
+/* ── 多场景卡片 ── */
+.scenario-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 20px 0; }
+.scenario-card { padding: 16px 18px; border-radius: var(--radius-md); border-left: 4px solid; }
+.scenario-card h4 { margin-top: 0; font-size: 14px; padding-bottom: 4px; border-bottom: none; }
+.scenario-card ul { margin: 6px 0 0 0; padding-left: 16px; }
+.scenario-card li { font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; line-height: 1.5; }
+.scenario-card.blue { border-color: #3b82f6; background: #eff6ff; }
+.scenario-card.blue h4 { color: #1e40af; }
+.scenario-card.green { border-color: var(--primary); background: var(--bg-green-50); }
+.scenario-card.green h4 { color: var(--primary-dark); }
+.scenario-card.purple { border-color: #8b5cf6; background: #f5f3ff; }
+.scenario-card.purple h4 { color: #6d28d9; }
+.scenario-card.orange { border-color: #f59e0b; background: #fffbeb; }
+.scenario-card.orange h4 { color: #b45309; }
+
+/* ━━━ 面试题卡片 ━━━ */
+.question-card {
+    background: var(--bg-white); border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg); margin-bottom: 24px; overflow: hidden;
+    transition: box-shadow 0.2s;
+}
+.question-card:hover { box-shadow: var(--shadow-card-hover); }
+.question-header {
+    background: var(--gradient-header-dark); padding: 14px 22px;
+    font-size: 15px; font-weight: 600; color: #fff;
+}
+.question-section { padding: 14px 22px; border-bottom: 1px solid var(--border-light); }
+.question-section:last-child { border-bottom: none; }
+.question-section h4 {
+    color: var(--primary-dark); font-size: 12px; font-weight: 700;
+    margin-bottom: 6px; margin-top: 0; padding-bottom: 0; border-bottom: none;
+    text-transform: uppercase; letter-spacing: 2px;
+}
+.question-section p { margin-bottom: 6px; font-size: 14px; }
+.question-section.answer-section { background: var(--bg-gray-50); }
+.question-section.followup-section { background: var(--bg-green-50); }
+.keyword-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.keyword-tags .tag {
+    background: var(--bg-green-50); border: 1px solid rgba(77,184,164,0.2);
+    color: var(--primary-dark); padding: 3px 12px; border-radius: 20px;
+    font-size: 12px; font-weight: 500;
+}
+
+/* ── 面试评分标准 ── */
+.scoring-rubric {
+    border: 1px solid var(--border-light); border-radius: var(--radius-md);
+    overflow: hidden; margin: 12px 22px 14px 22px;
+}
+.score-level {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 10px 18px; border-bottom: 1px solid var(--border-light); font-size: 13px;
+}
+.score-level:last-child { border-bottom: none; }
+.score-level p { margin: 0; color: var(--text-secondary); line-height: 1.5; }
+.score-badge {
+    display: inline-block; padding: 2px 10px; border-radius: 10px;
+    font-size: 12px; font-weight: 700; white-space: nowrap; flex-shrink: 0;
+}
+.score-excellent { background: #f0fdf4; }
+.score-excellent .score-badge { background: #dcfce7; color: #15803d; }
+.score-pass { background: #fefce8; }
+.score-pass .score-badge { background: #fef3c7; color: #b45309; }
+.score-fail { background: #fef2f2; }
+.score-fail .score-badge { background: #fee2e2; color: #dc2626; }
+
+/* ── 30秒速答（面试类） ── */
+.question-section.quick-answer {
+    background: linear-gradient(135deg, #ecfdf5, #f0fdf4);
+    border-bottom: 1px solid rgba(77,184,164,0.2);
+}
+.question-section.quick-answer h4 { color: #059669; font-size: 12px; }
+.question-section.quick-answer h4::before { content: '\26A1 '; }
+.question-section.quick-answer p { color: #065f46; font-weight: 500; font-size: 15px; line-height: 1.7; }
+
+/* ── 动手试一试 ── */
+.practice-box {
+    background: linear-gradient(135deg, var(--bg-teal-50) 0%, var(--bg-green-50) 100%);
+    border: 1px solid rgba(77,184,164,0.25);
+    border-left: 4px solid var(--primary);
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    padding: 20px 22px; margin: 24px 0;
+}
+.practice-box::before {
+    content: '\1F527  动手试一试'; display: block; font-weight: 700;
+    color: var(--primary-dark); font-size: 15px; margin-bottom: 10px;
+    padding-bottom: 8px; border-bottom: 1px dashed rgba(77,184,164,0.25);
+}
+.practice-box h4 { display: none; }
+.practice-box ol, .practice-box ul { margin: 8px 0 0 0; padding-left: 20px; }
+.practice-box li { color: var(--text-secondary); margin-bottom: 6px; line-height: 1.7; }
+.practice-box p { color: var(--text-secondary); margin-bottom: 8px; }
+.practice-box code {
+    background: rgba(77,184,164,0.1); padding: 1px 6px; border-radius: 3px;
+    font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--primary-dark);
+}
+
+/* ── 检验你的理解 ── */
+.self-check {
+    background: #fefce8; border: 1px solid rgba(245,158,11,0.2);
+    border-left: 4px solid #f59e0b;
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    padding: 20px 22px; margin: 24px 0;
+}
+.self-check::before {
+    content: '\2753  检验你的理解'; display: block; font-weight: 700;
+    color: #b45309; font-size: 15px; margin-bottom: 10px;
+    padding-bottom: 8px; border-bottom: 1px dashed rgba(245,158,11,0.3);
+}
+.self-check h4 { display: none; }
+.self-check ol { margin: 8px 0 0 0; padding-left: 20px; counter-reset: check-counter; list-style: none; }
+.self-check ol li { counter-increment: check-counter; position: relative; padding-left: 8px; color: var(--text-secondary); margin-bottom: 10px; line-height: 1.7; }
+.self-check ol li::before { content: 'Q' counter(check-counter); position: absolute; left: -20px; color: #d97706; font-weight: 700; font-size: 13px; }
+.self-check p { color: var(--text-secondary); margin-bottom: 6px; }
+.self-check .check-answer { color: var(--text-muted); font-size: 13px; font-style: italic; margin-top: 4px; }
+
+/* ── 编者提示 ── */
+.editor-note {
+    background: linear-gradient(135deg, #eff6ff, #f0f7ff);
+    border: 1px solid rgba(59,130,246,0.15);
+    border-left: 3px solid #3b82f6;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    padding: 12px 16px; margin: 18px 0; font-size: 14px; color: #1e40af; line-height: 1.7;
+}
+.editor-note::before {
+    content: '\1f4d6  编者提示'; display: inline-block; font-weight: 700;
+    font-size: 11px; letter-spacing: 1.5px; margin-right: 8px;
+    padding: 1px 7px; background: rgba(59,130,246,0.1); border-radius: 3px; color: #2563eb;
+}
+
+/* ── 难度标签 ── */
+.difficulty-tag { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 13px; font-weight: 600; letter-spacing: 0.5px; }
+.diff-beginner { background: #dcfce7; color: #15803d; }
+.diff-intermediate { background: #fef3c7; color: #b45309; }
+.diff-advanced { background: #fee2e2; color: #dc2626; }
+
+/* ━━━ 章节导航栏 ━━━ */
+.chapter-nav {
+    display: flex; justify-content: center; align-items: center; gap: 12px;
+    margin-top: 40px; padding: 0 20px;
+}
+.chapter-nav a {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 10px 24px; border-radius: var(--radius-md);
+    font-size: 14px; font-weight: 600; text-decoration: none;
+    transition: all 0.2s ease; cursor: pointer;
+}
+.chapter-nav .nav-prev,
+.chapter-nav .nav-next {
+    background: var(--bg-white); color: var(--primary);
+    border: 1px solid rgba(77,184,164,0.25);
+}
+.chapter-nav .nav-prev:hover,
+.chapter-nav .nav-next:hover {
+    background: var(--bg-green-50); border-color: var(--primary);
+    box-shadow: 0 2px 8px rgba(77,184,164,0.12);
+}
+.chapter-nav .nav-catalog {
+    background: var(--gradient-main); color: #fff; border: none;
+}
+.chapter-nav .nav-catalog:hover {
+    opacity: 0.9; box-shadow: 0 2px 8px rgba(77,184,164,0.25);
+}
+.chapter-nav .nav-placeholder {
+    width: 120px;
+}
+
+/* ━━━ 页脚 ━━━ */
+.page-footer {
+    text-align: center; padding: 28px 0 16px 0; color: var(--text-muted);
+    font-size: 12px; letter-spacing: 1px;
+    border-top: 1px solid var(--border-light); margin-top: 24px;
+}
+
+
+/* ━━━ 广告：章节页眉品牌文字（零占位，不影响间距） ━━━ */
+.header-brand {
+    text-align: center;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--primary);
+    letter-spacing: 2px;
+    opacity: 0.85;
+    line-height: 1;
+    padding: 0;
+    margin: 0;
+    height: 0;
+    overflow: visible;
+    position: relative;
+    top: -22px;
+    z-index: 1;
+}
+
+/* ━━━ 广告：页脚品牌行 ━━━ */
+.footer-brand {
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+/* ━━━ 广告：完整横幅 ━━━ */
+.ad-banner {
+    margin: 36px 0 0 0;
+    padding: 24px 28px;
+    background: var(--bg-gray-50);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg);
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+}
+.ad-banner::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--gradient-soft);
+}
+.ad-banner .ad-brand {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--primary-dark);
+    letter-spacing: 2px;
+    margin-bottom: 4px;
+}
+.ad-banner .ad-divider {
+    width: 60%;
+    margin: 8px auto;
+    border: none;
+    border-top: 1px dashed var(--border-default);
+}
+.ad-banner .ad-tagline {
+    font-size: 14px;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+    line-height: 1.6;
+}
+.ad-banner .ad-cta-btn {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 10px 32px;
+    background: var(--gradient-main);
+    color: #fff;
+    border-radius: 50px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    cursor: pointer;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+.ad-banner .ad-cta-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+}
+.ad-banner .ad-offers {
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.8;
+}
+.ad-banner .ad-links {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+.ad-banner .ad-links a {
+    color: var(--primary);
+    text-decoration: none;
+}
+.ad-banner .ad-links a:hover {
+    text-decoration: underline;
+}
+.ad-banner .ad-offer-highlight {
+    font-weight: 700;
+    color: var(--primary-dark);
+    font-size: 14px;
+}
+
+/* ━━━ 目录页品牌文字（hero与stats-bar之间的白色间隙，零占位） ━━━ */
+.catalog-brand {
+    text-align: center;
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 2px;
+    opacity: 0.85;
+    line-height: 1;
+    padding: 0;
+    margin: 0;
+    height: 0;
+    overflow: visible;
+    position: relative;
+    top: -16px;
+    z-index: 1;
+}
+
+@media (max-width: 768px) {
+    .header-brand { font-size: 10px; top: -15px; }
+    .ad-banner { padding: 16px 14px; }
+    .ad-banner .ad-brand { font-size: 14px; }
+    .ad-banner .ad-tagline { font-size: 13px; }
+    .ad-banner .ad-cta-btn { padding: 8px 24px; font-size: 13px; }
+    .catalog-brand { font-size: 10px; top: -11px; }
+}
+
+</style>
+</head>
+<body>
+    <div class="chapter-container">
+        <div class="chapter-content">
+<div class="chapter-header"><h2>第29章 Treble架构与HIDL</h2></div>
+        <div class="header-brand">码枢沄社 · 嵌入式体系化教程平台</div>
+
+<div class="chapter-guide">
+  <div class="guide-meta">
+    <span class="guide-meta-item"><span class="difficulty-tag diff-advanced">高级</span></span>
+    <span class="guide-meta-item"><span class="meta-icon">👤</span> 已熟悉传统HAL开发，需要适配Android新架构的工程师</span>
+    <span class="guide-meta-item"><span class="meta-icon">🔧</span> 为Android 8.0及以上系统开发或移植Camera HAL</span>
+  </div>
+  <div class="guide-body">
+    <div class="guide-learn"><div class="guide-learn-label">本章你将学到</div><ul><li>Treble项目如何通过HIDL解耦框架与厂商实现</li><li>HIDL接口的定义、继承规则与实现方法</li><li>从传统HAL到HIDL HAL的迁移路径与关键决策</li></ul></div>
+    <div class="guide-concepts"><span class="guide-concepts-label">核心概念</span><span class="guide-concept-tag">Treble</span><span class="guide-concept-tag">HIDL</span></div>
+  </div>
+</div>
+
+<p>Android 8.0（Oreo）引入的Treble项目，是Android系统架构的一次重大重构。它的核心目标是解决“碎片化”和“升级慢”的顽疾。在传统架构下，框架层（Framework）和硬件抽象层（HAL）紧密耦合，任何一方的修改都可能引发兼容性问题，导致OEM厂商和芯片供应商升级Android大版本异常困难。</p>
+
+<div class="concept-block">
+<h4>生活类比：USB接口协议</h4>
+<p>想象一下，你的电脑（Android框架）需要连接一个外置硬盘（硬件驱动）。在Treble之前，电脑主板上的接口（HAL接口）形状和信号定义经常变，每次换硬盘都得连带着换主板。Treble相当于强制规定了一个标准USB Type-C接口（HIDL），主板和硬盘都按这个标准来造，以后换硬盘就简单多了。</p>
+<p><strong>技术定义</strong>：Treble（Project Treble）通过引入稳定的供应商接口（Vendor Interface），将Android操作系统框架（由Google维护）与设备特定的硬件驱动和固件（由芯片厂商和OEM维护）进行强制解耦。这个稳定接口的核心技术实现就是HIDL。</p>
+</div>
+
+<h3>Treble架构下的Camera HAL分层</h3>
+<p>在Treble架构中，Camera HAL的角色和位置发生了根本性变化。它不再直接与CameraService链接，而是通过一个名为“Camera Provider”的HIDL服务进行封装和代理。</p>
+
+<div class="arch-diagram">
+  <div class="arch-row">
+    <div class="arch-node primary">Camera App / Framework</div>
+    <span class="arch-connector">↓ (Binder)</span>
+    <div class="arch-node primary">CameraServer (AIDL)</div>
+  </div>
+  <div class="arch-row"><span class="arch-connector">↓ (HIDL Binder)</span></div>
+  <div class="arch-row">
+    <div class="arch-node secondary">ICameraProvider (HIDL)</div>
+    <span class="arch-connector">↓ (直调/直通)</span>
+    <div class="arch-node accent">Camera HAL (HIDL)</div>
+  </div>
+  <div class="arch-row"><span class="arch-connector">↓ (直调)</span></div>
+  <div class="arch-row">
+    <div class="arch-node accent">内核驱动 / 硬件</div>
+  </div>
+</div>
+
+<p>这个架构的关键在于，<code>ICameraProvider</code>和<code>ICameraDevice</code>等HIDL接口是稳定的。从Android 8.0开始，它们的版本号（例如<code>android.hardware.camera.provider@2.4</code>）一旦发布就冻结，后续Android版本必须保持向后兼容。这意味着，一个为Android 10编译的Camera HAL实现，理论上可以直接在Android 12的系统框架下运行，无需重新编译或适配。</p>
+
+<div class="key-point">
+<p><strong>实战经验</strong>：我在将一款基于MSM8953（Android 7.1）的相机方案移植到SDM660（Android 9.0）时，深刻体会到了Treble的好处。旧版HAL需要大量修改才能接入新的CameraService，而新版HIDL HAL的接口基本一致，主要工作量集中在功能实现和VTS测试上，框架适配工作量减少了70%以上。</p>
+</div>
+
+<h3>HIDL：定义稳定的契约</h3>
+<p>HIDL（HAL Interface Definition Language）读作“hide-l”，是一种用于指定HAL和其用户之间接口的接口描述语言。它类似于AIDL，但设计目标是为进程间或（可选的）跨Binder边界的、效率至上的接口通信。</p>
+
+<p>对于Camera HAL，Google在<code>hardware/interfaces/camera</code>目录下预定义了全套HIDL接口。你的工作不是创造新接口，而是实现这些标准接口。一个典型的Camera HAL实现会涉及以下核心接口：</p>
+
+<ul>
+<li><code>android.hardware.camera.provider@2.x::ICameraProvider</code>: 相机提供者，用于枚举和创建相机设备。</li>
+<li><code>android.hardware.camera.device@3.x::ICameraDevice</code>: 相机设备，核心操作接口（打开、配置流、请求等）。</li>
+<li><code>android.hardware.camera.common@1.x</code>: 公共类型定义（状态、错误码等）。</li>
+</ul>
+
+<p>HIDL接口文件（<code>.hal</code>）定义了方法、数据类型和回调接口。编译器（<code>hidl-gen</code>）会根据它自动生成C++（或Java）的客户端桩（Stub）和服务器端框架（Impl）。你的HAL实现就是继承自这个自动生成的服务器端框架类。</p>
+
+<div class="tip-box warning">
+<h4>⚠️ 常见误区</h4>
+<ul>
+<li><strong>混淆直通模式与绑定器模式</strong>：HIDL支持两种模式。直通（Passthrough）模式用于同一进程内调用，性能高，但要求HAL与调用者使用相同的Android版本编译。绑定器（Binderized）模式是Treble的推荐模式，HAL运行在独立的供应商进程（如`vendor.camera-provider-2-4-service`）中，通过Binder IPC通信，真正实现解耦。新项目应直接采用绑定器模式。</li>
+<li><strong>随意修改自动生成的代码</strong>：`hidl-gen`生成的`*All.cpp`、`*Stub.cpp`等文件是脚手架，切勿手动修改。你的实现应放在独立的`CameraProvider.cpp`和`CameraDevice.cpp`中，继承并重写纯虚函数。修改生成文件会在下次编译时被覆盖。</li>
+<li><strong>忽略接口版本继承</strong>：HIDL接口支持继承。例如，`ICameraDevice@3.3`继承自`@3.2`。实现`@3.3`时，必须同时实现`@3.2`的所有方法。高通平台通常要求实现特定小版本（如`@3.5`），你需要仔细查阅平台文档。</li>
+</ul>
+</div>
+
+<h3>从传统HAL到HIDL HAL的迁移对照</h3>
+<p>如果你已有传统的`camera_module_t`和`camera_device_ops_t`实现，迁移到HIDL主要是思维模式的转换。下表列出了关键概念和函数的映射关系：</p>
+
+<table>
+<thead><tr><th>传统 HAL (Legacy)</th><th>HIDL HAL (Treble)</th><th>说明与变化</th></tr></thead>
+<tbody>
+<tr><td><code>camera_module_t</code></td><td><code>ICameraProvider</code></td><td>从模块结构体变为HIDL接口对象。`get_number_of_cameras`, `get_camera_info` 等方法迁移至此。</td></tr>
+<tr><td><code>camera_device</code> / <code>camera_device_ops_t</code></td><td><code>ICameraDevice</code></td><td>设备操作的核心接口。原有的`set_preview_window`, `set_callbacks`等被更抽象的流（Stream）和请求（Request）模型替代。</td></tr>
+<tr><td><code>camera_notify_callback</code>, <code>camera_data_callback</code></td><td><code>ICameraDeviceCallback</code></td><td>回调被整合到一个统一的HIDL回调接口中，通过`processCaptureResult`和`notify`方法上报。</td></tr>
+<tr><td>直接函数调用</td><td>HIDL方法调用（可能跨进程）</td><td>调用可能涉及Binder IPC，需要考虑序列化开销。HIDL设计了高效的数据传递机制（如`hidl_handle`传递共享内存句柄）。</td></tr>
+<tr><td><code>camera3_device_t</code> (Camera HAL 3.0)</td><td><code>ICameraDeviceSession@3.x</code></td><td>HAL3的核心会话接口。`configure_streams`, `process_capture_request` 直接对应HIDL方法。</td></tr>
+<tr><td>模块动态库（.so）</td><td>HIDL服务进程（可执行文件）</td><td>HAL实现被编译成一个可执行文件（如`android.hardware.camera.provider@2.4-service-<vendor>`），由`init`进程启动并注册到`hwservicemanager`。</td></tr>
+</tbody>
+</table>
+
+<p>最大的变化在于数据流模型。传统回调方式（`data_callback`）被更精确的“请求-结果”模型取代。框架通过`processCaptureRequest`提交一个包含元数据和输出缓冲区的请求，HAL异步处理完成后，必须通过`processCaptureResult`将元数据结果和填充好的缓冲区精确地回传给框架。</p>
+
+<pre><code><span class="cmt">// 传统HAL数据回调（已过时）</span>
+<span class="kw">void</span> <span class="func">data_callback</span>(<span class="kw">int32_t</span> msg_type,
+                    <span class="kw">const</span> <span class="kw">camera_memory_t</span> *data,
+                    <span class="kw">unsigned int</span> index,
+                    <span class="kw">camera_frame_metadata_t</span> *metadata);
+
+<span class="cmt">// HIDL HAL结果回调（现代）</span>
+Return&lt;<span class="kw">void</span>&gt; <span class="func">processCaptureResult</span>(
+    <span class="kw">const</span> hidl_vec&lt;CaptureResult&gt;& results);
+<span class="cmt">// CaptureResult 中明确包含了 requestId, outputBuffers, metadata 等字段。</span></code></pre>
+
+<div class="editor-note">
+<p><strong>编者提示</strong>：关于“请求-结果”模型的具体实现细节，包括如何配置流、组装请求、处理元数据，请参考第8章《预览流配置与启动》和第11章《元数据（Metadata）详解》。本章重点在于理解HIDL如何承载这个模型。</p>
+</div>
+
+<h3>实现一个绑定器化的Camera Provider服务</h3>
+<p>让我们聚焦于最关键的`ICameraProvider`实现。在绑定器模式下，你需要创建一个独立进程。以下是核心步骤的流程图：</p>
+
+<div class="flowchart">
+  <div class="flow-step">1. 实现 ICameraProvider::getVendorTags</div><span class="flow-arrow">→</span>
+  <div class="flow-step">2. 实现 ICameraProvider::setCallback</div><span class="flow-arrow">→</span>
+  <div class="flow-step">3. 实现 ICameraProvider::getCameraIdList</div><span class="flow-arrow">→</span>
+  <div class="flow-step">4. 实现 ICameraProvider::isSetTorchModeSupported</div><span class="flow-arrow">→</span>
+  <div class="flow-step">5. 实现 ICameraProvider::getCameraDeviceInterface</div>
+</div>
+
+<p>第5步`getCameraDeviceInterface`是入口，当框架调用它时，你需要创建并返回一个`ICameraDevice`实例。高通的实现通常会在这里调用其内部硬件抽象层（如`mm_camera_interface`）来打开底层相机设备。</p>
+
+<div class="key-point">
+<p><strong>排错线索</strong>：如果你的相机服务启动后，`logcat`中能看到`CameraProvider`服务注册成功，但App却找不到相机设备，99%的问题出在`getCameraIdList`或`getCameraDeviceInterface`。首先检查`getCameraIdList`返回的ID列表是否与`/vendor/etc/camera/camera_config.xml`（或类似配置文件）匹配。其次，在`getCameraDeviceInterface`内部添加详细日志，确保底层`camera_open`调用成功，没有返回`-ENODEV`或`-EUSERS`（设备忙）错误。</p>
+</div>
+
+<p>服务的入口`main`函数负责注册服务。这是标准模板：</p>
+<pre><code><span class="cmt">// main.cpp</span>
+<span class="kw">int</span> <span class="func">main</span>() {
+    <span class="kw">android</span>::sp&lt;CameraProvider&gt; provider = <span class="kw">new</span> CameraProvider();
+    <span class="kw">if</span> (provider == <span class="num">nullptr</span>) {
+        ALOGE(<span class="str">"创建CameraProvider失败"</span>);
+        <span class="kw">return</span> -<span class="num">1</span>;
+    }
+    <span class="kw">android</span>::hardware::configureRpcThreadpool(<span class="num">4</span>, <span class="num">true</span> <span class="cmt">/* callerWillJoin */</span>);
+    <span class="kw">if</span> (provider->registerAsService(<span class="str">"internal/0"</span>) != android::OK) {
+        ALOGE(<span class="str">"注册CameraProvider服务失败"</span>);
+        <span class="kw">return</span> -<span class="num">1</span>;
+    }
+    ALOGI(<span class="str">"高通Camera Provider服务已启动 (HIDL v2.4)"</span>);
+    <span class="kw">android</span>::hardware::joinRpcThreadpool();
+    <span class="kw">return</span> <span class="num">0</span>;
+}</code></pre>
+
+<p>最后，你需要在`device.mk`或`Android.bp`中确保这个服务被正确编译，并在`init.vendor.rc`（或类似文件）中添加服务启动项：</p>
+<pre><code>service vendor.camera-provider-2-4 /vendor/bin/hw/android.hardware.camera.provider@2.4-service-<vendor>
+    class hal
+    user camera
+    group camera audio system
+    capabilities SYS_NICE
+    rlimit rtprio 10 10
+    writepid /dev/cpuset/camera-daemon/tasks
+    shutdown critical</code></pre>
+
+<div class="scenario-grid">
+  <div class="scenario-card blue"><h4>新平台开发</h4><ul><li>直接基于高通提供的HIDL HAL参考代码（如`QCamera2HAL`）进行开发。</li><li>重点关注`QCamera2HAL.cpp`中的`CameraProvider`实现和`QCamera2Device.cpp`中的`CameraDevice`实现。</li><li>适配平台特定的传感器配置文件和ISP管线配置。</li></ul></div>
+  <div class="scenario-card green"><h4>旧平台迁移</h4><ul><li>评估现有传统HAL代码，将核心逻辑（如3A、ISP控制）封装为内部库。</li><li>编写一个HIDL适配层，将`ICameraDevice`调用转换为对内部库的调用。</li><li>这是最复杂的路径，但能最大程度复用已验证的算法代码。</li></ul></div>
+  <div class="scenario-card purple"><h4>功能扩展</h4><ul><li>通过HIDL的扩展机制（`@2.4::ICameraProvider::notifyDeviceStateChange`）实现深度休眠唤醒优化。</li><li>利用供应商标签（Vendor Tags）暴露芯片独有的控制参数（如特定HDR模式）。</li><li>这些扩展必须确保在标准接口不可用时能优雅降级。</li></ul></div>
+</div>
+
+<p><strong>实战经验</strong>：在SDM845平台上，我们曾遇到一个棘手的性能问题：连续拍照时，第三张照片的延迟异常高。使用`systrace`追踪发现，问题出在HIDL Binder调用和HAL内部线程池的调度竞争上。最终方案是调整HAL内部处理线程的优先级（`set_sched_policy`）并优化请求队列，将99%分位的拍照延迟从1200ms降低到400ms。这提醒我们，绑定器模式引入的IPC开销在性能关键路径上不可忽视。</p>
+
+<div class="practice-box">
+<h4>动手试一试</h4>
+<p>1.  <strong>定位你的Camera Provider服务</strong>：在已Root的Android 9.0+高通设备上，使用ADB Shell执行`ps -A | grep camera.provider`，找到正在运行的Camera Provider进程名。然后使用`lsof -p <PID>`查看该进程打开了哪些设备文件（如`/dev/videoX`），这能帮你理解HAL与内核驱动的关联。</p>
+<p>2.  <strong>查看HIDL接口定义</strong>：从AOSP源码（或你的代码仓库）中找到`hardware/interfaces/camera/provider/2.4/ICameraProvider.hal`文件。打开它，找到`getCameraDeviceInterface`方法的定义，理解其输入参数`cameraDeviceName`和返回值`ICameraDevice`对象的意义。</p>
+<p>3.  <strong>模拟一个简单的HIDL调用链</strong>：在你的开发环境中，尝试编译一个极简的HIDL接口（例如，定义一个`hello.hal`，包含一个`ping()`方法），使用`hidl-gen`生成C++代码，并编写一个服务端和客户端程序，让客户端成功调用服务端的`ping()`方法。这个练习能帮你彻底理解HIDL的代码生成和通信机制。</p>
+</div>
+
+<div class="self-check">
+<h4>检验你的理解</h4>
+<p>1.  判断题：Treble架构下，Camera HAL必须运行在独立的供应商进程中，不能与CameraService在同一进程。（答案：错误。HIDL支持直通模式，允许同进程，但绑定器模式是Treble解耦的推荐和标准做法。）</p>
+<p>2.  选择题：当Camera框架通过HIDL调用`ICameraDevice::processCaptureRequest`提交一个拍照请求后，HAL处理完图像数据，应该通过什么方式将结果返回给框架？<br>
+A. 调用一个框架提供的回调函数指针。<br>
+B. 使用`ICameraDeviceCallback`接口中的`processCaptureResult`方法。<br>
+C. 将数据写入一个全局的共享内存，并发送信号。<br>
+D. 直接修改传入的请求对象。</p>
+<p>3.  简答题：为什么说HIDL接口版本是“稳定”的？这种稳定性对芯片厂商（如高通）和手机制造商（OEM）分别带来了什么好处？</p>
+</div>
+
+<div class="summary-box">
+<h3>本章小结</h3>
+<ul>
+<li><strong>Treble的核心是解耦</strong>：通过强制稳定的供应商接口（Vendor Interface），将Android框架与厂商实现分离，极大简化了系统升级流程。</li>
+<li><strong>HIDL是稳定的契约</strong>：作为接口描述语言，它定义了框架与HAL通信的稳定API。Camera HAL开发者需要实现预定义的`ICameraProvider`和`ICameraDevice`等接口。</li>
+<li><strong>绑定器模式是标准</strong>：HAL应作为独立服务进程运行，通过Binder IPC与框架通信，这是实现真正解耦的推荐架构。</li>
+<li><strong>迁移的关键是模型转换</strong>：从传统HAL的回调模型转向HIDL HAL的“请求-结果”模型，需要重新组织数据流和控制流。</li>
+<li><strong>实现有固定模式</strong>：创建Provider服务、实现设备枚举、实现设备会话、处理捕获请求和返回结果，这是一条标准化的实现路径。</li>
+</ul>
+</div>
+</div>
+        
+        <div class="chapter-nav">
+            <a href="28.html" class="nav-prev">&larr; 上一章</a>
+            <a href="00.html" class="nav-catalog">返回目录</a>
+            <a href="30.html" class="nav-next">下一章 &rarr;</a>
+        </div>
+        <div class="page-footer">
+            <div class="footer-brand">码枢沄社 · 嵌入式体系化教程平台</div>
+            — 高通Camera HAL层开发项目实战 · 第29章 —
+        </div>
+    </div>
+</body>
+</html>

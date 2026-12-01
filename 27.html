@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高通Camera HAL层开发项目实战 - 第27章 厂商自定义扩展</title>
+    <style>
+@import url('https://fonts.loli.net/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+    --primary: #4db8a4;
+    --primary-dark: #3a9e8c;
+    --primary-light: #6fcfbe;
+    --accent: #45a899;
+    --accent-light: #a8e6db;
+    --gradient-main: linear-gradient(135deg, #4db8a4, #5ec6b4);
+    --gradient-soft: linear-gradient(135deg, #4db8a4 0%, #5ec6b4 50%, #7dd4c6 100%);
+    --gradient-header: linear-gradient(135deg, #4db8a4, #62c9b8, #7dd4c6);
+    --gradient-header-dark: linear-gradient(135deg, #2a7d6e, #358f7f, #4db8a4);
+    --bg-page: #f6f8fa;
+    --bg-white: #ffffff;
+    --bg-gray-50: #f8f9fb;
+    --bg-gray-100: #f0f2f5;
+    --bg-green-50: #edf9f5;
+    --bg-teal-50: #f0faf7;
+    --text-primary: #1f2937;
+    --text-secondary: #4b5563;
+    --text-muted: #9ca3af;
+    --border-light: #e5e7eb;
+    --border-default: #d1d5db;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
+    --shadow-card: 0 1px 3px rgba(0,0,0,0.05), 0 1px 2px rgba(0,0,0,0.03);
+    --shadow-card-hover: 0 4px 12px rgba(77,184,164,0.12), 0 2px 4px rgba(0,0,0,0.04);
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    background: var(--bg-page);
+    color: var(--text-primary);
+    font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", 'Segoe UI', sans-serif;
+    line-height: 1.8;
+    font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ━━━ 目录页 ━━━ */
+.catalog-container { max-width: 900px; margin: 0 auto; padding: 0 24px 30px; }
+
+.catalog-hero {
+    text-align: center; padding: 30px 30px 22px;
+    background: var(--gradient-header);
+    border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+    margin-bottom: 20px; position: relative; overflow: hidden;
+}
+.catalog-hero::before {
+    content: ''; position: absolute; top: -50%; right: -15%;
+    width: 260px; height: 260px;
+    background: radial-gradient(circle, rgba(255,255,255,0.12) 0%, transparent 70%);
+    border-radius: 50%;
+}
+.catalog-hero::after {
+    content: ''; position: absolute; bottom: -40%; left: -8%;
+    width: 180px; height: 180px;
+    background: radial-gradient(circle, rgba(255,255,255,0.08) 0%, transparent 70%);
+    border-radius: 50%;
+}
+.catalog-hero h1 { font-size: 26px; font-weight: 700; color: #fff; letter-spacing: 1px; margin-bottom: 8px; position: relative; z-index: 1; }
+.catalog-hero .subtitle { color: rgba(255,255,255,0.85); font-size: 18px; font-weight: 500; letter-spacing: 2px; position: relative; z-index: 1; }
+
+/* 统计数据条 */
+.stats-bar {
+    display: flex; justify-content: center; gap: 24px;
+    padding: 14px 20px; background: var(--bg-white);
+    border: 1px solid var(--border-light); border-radius: var(--radius-lg);
+    margin-bottom: 16px; box-shadow: var(--shadow-card);
+}
+.stats-item { text-align: center; }
+.stats-number { font-size: 22px; font-weight: 700; color: var(--primary); line-height: 1.2; }
+.stats-label { font-size: 12px; color: var(--text-muted); letter-spacing: 0.5px; }
+
+/* 4列网格 */
+.catalog-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+
+.catalog-card-link { text-decoration: none; color: inherit; display: block; }
+.catalog-card-link:visited { color: inherit; }
+
+.catalog-card {
+    background: var(--bg-white); border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg); padding: 14px 14px 10px;
+    transition: all 0.2s ease; box-shadow: var(--shadow-card);
+    display: flex; flex-direction: column; height: 100%;
+}
+.catalog-card:hover {
+    border-color: rgba(77,184,164,0.35);
+    box-shadow: var(--shadow-card-hover); transform: translateY(-2px);
+}
+
+.card-number {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; border-radius: 7px;
+    background: #fef0ef; color: #e8564a;
+    font-size: 12px; font-weight: 700; margin-bottom: 6px; flex-shrink: 0;
+}
+.card-title { font-size: 14px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px; line-height: 1.35; min-height: 38px; }
+.card-points { list-style: none; padding: 0; margin: 0 0 6px 0; flex-grow: 1; }
+.card-points li { font-size: 12px; color: var(--text-secondary); line-height: 1.4; padding: 1px 0 1px 14px; position: relative; }
+.card-points li::before { content: '▸'; position: absolute; left: 0; color: var(--primary); font-size: 12px; font-weight: 700; }
+.card-action {
+    display: inline-block; font-size: 12px; font-weight: 600; color: #fff;
+    background: var(--primary); padding: 4px 14px; border-radius: 4px;
+    margin-top: 6px; transition: background 0.2s; text-align: center;
+}
+.catalog-card:hover .card-action { background: var(--primary-dark); }
+
+/* ━━━ 章节内容页 ━━━ */
+.chapter-container { max-width: 880px; margin: 0 auto; padding: 48px 40px; background: var(--bg-white); }
+
+.chapter-header {
+    background: var(--gradient-header); border-radius: var(--radius-lg);
+    padding: 28px 32px; margin-bottom: 32px; position: relative; overflow: hidden;
+}
+.chapter-header::before {
+    content: ''; position: absolute; top: -60%; right: -15%;
+    width: 220px; height: 220px;
+    background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+    border-radius: 50%;
+}
+.chapter-header h2 { color: #fff; font-size: 22px; font-weight: 700; letter-spacing: 0.5px; position: relative; z-index: 1; }
+
+/* ── 导读卡片 ── */
+.chapter-guide {
+    background: var(--bg-white); border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg); overflow: hidden;
+    margin-bottom: 28px; box-shadow: var(--shadow-card);
+}
+.guide-meta {
+    display: flex; align-items: center; flex-wrap: wrap;
+    background: var(--bg-gray-50); border-bottom: 1px solid var(--border-light); padding: 0;
+}
+.guide-meta-item {
+    display: flex; align-items: center; gap: 6px;
+    padding: 11px 18px; font-size: 13px; color: var(--text-secondary);
+    border-right: 1px solid var(--border-light); white-space: nowrap; line-height: 1;
+}
+.guide-meta-item:last-child { border-right: none; }
+.guide-meta-item .meta-icon { font-size: 14px; flex-shrink: 0; }
+.guide-body { padding: 18px 24px 20px; }
+.guide-learn { margin-bottom: 14px; }
+.guide-learn-label {
+    font-size: 13px; font-weight: 700; color: var(--primary);
+    letter-spacing: 1.5px; margin-bottom: 8px; display: block;
+}
+.guide-learn-label::before {
+    content: ''; display: inline-block; width: 7px; height: 7px;
+    border-radius: 50%; background: var(--primary); margin-right: 8px; vertical-align: middle;
+}
+.guide-learn ul { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.guide-learn li { font-size: 14px; color: var(--text-secondary); line-height: 1.7; padding-left: 16px; position: relative; }
+.guide-learn li::before { content: '▸'; position: absolute; left: 0; color: var(--accent-light); font-weight: 700; font-size: 14px; }
+.guide-concepts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.guide-concepts-label {
+    font-size: 13px; font-weight: 700; color: var(--primary);
+    letter-spacing: 1.5px; margin-right: 4px;
+}
+.guide-concepts-label::before {
+    content: ''; display: inline-block; width: 7px; height: 7px;
+    border-radius: 50%; background: var(--primary); margin-right: 8px; vertical-align: middle;
+}
+.guide-concept-tag {
+    display: inline-block; background: var(--bg-green-50);
+    border: 1px solid rgba(77,184,164,0.2);
+    color: var(--primary-dark); padding: 3px 12px; border-radius: 14px;
+    font-size: 13px; font-weight: 500;
+}
+
+.chapter-content { padding: 0; }
+.chapter-content h3 {
+    color: var(--text-primary); font-size: 17px; font-weight: 700;
+    margin: 32px 0 14px 0; padding: 10px 16px;
+    background: var(--bg-green-50); border-left: 3px solid var(--primary);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+.chapter-content h4 {
+    color: var(--text-primary); font-size: 15px; font-weight: 600;
+    margin: 22px 0 10px 0; padding-bottom: 6px; border-bottom: 1px solid var(--border-light);
+}
+.chapter-content p { color: var(--text-secondary); line-height: 1.85; margin-bottom: 14px; text-align: justify; }
+.chapter-content ul, .chapter-content ol { margin: 12px 0 16px 0; padding-left: 22px; color: var(--text-secondary); }
+.chapter-content li { margin-bottom: 6px; line-height: 1.7; padding-left: 4px; }
+.chapter-content li::marker { color: var(--primary); font-weight: 600; }
+
+/* ── 核心概念 / 重点知识 ── */
+.concept-block {
+    background: var(--bg-green-50); border: 1px solid rgba(77,184,164,0.15);
+    border-radius: var(--radius-md); padding: 18px 22px; margin: 18px 0;
+}
+.concept-block h4 { color: var(--primary-dark); border-bottom: none; margin-top: 0; padding-bottom: 4px; }
+.key-point {
+    background: var(--bg-teal-50); border: 1px solid rgba(69,168,153,0.15);
+    border-radius: var(--radius-md); padding: 18px 22px; margin: 18px 0;
+}
+.key-point h4 { color: var(--accent); border-bottom: none; margin-top: 0; }
+
+/* ── 提示框 ── */
+.tip-box {
+    background: var(--bg-gray-50); border: 1px solid var(--border-light);
+    border-left: 3px solid var(--primary);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    padding: 14px 18px; margin: 18px 0;
+}
+.tip-box::before {
+    content: 'TIP'; display: inline-block; font-weight: 700; color: var(--primary);
+    font-size: 11px; letter-spacing: 2px; margin-bottom: 5px;
+    padding: 1px 7px; background: var(--bg-green-50); border-radius: 3px;
+}
+.tip-box.warning { border-left-color: #f59e0b; background: #fffbeb; }
+.tip-box.warning::before { content: 'CAUTION'; color: #d97706; background: #fef3c7; }
+.tip-box.important { border-left-color: #ef4444; background: #fef2f2; }
+.tip-box.important::before { content: 'IMPORTANT'; color: #dc2626; background: #fee2e2; }
+
+/* ── 代码块 + 语法高亮 ── */
+pre {
+    background: #1a2332; border-radius: var(--radius-md); margin: 18px 0;
+    overflow: hidden; border: 1px solid #243447;
+}
+pre .code-header {
+    background: #243447; padding: 7px 14px; font-size: 12px; color: #8ba4b8;
+    font-family: 'JetBrains Mono', monospace; border-bottom: 1px solid #2d4052;
+}
+pre code {
+    display: block; padding: 16px 20px;
+    font-family: 'JetBrains Mono', 'Consolas', monospace;
+    font-size: 13px; line-height: 1.6; color: #e2e8f0; overflow-x: auto;
+}
+pre code .kw { color: #c792ea; }
+pre code .str { color: #c3e88d; }
+pre code .cmt { color: #546e7a; font-style: italic; }
+pre code .num { color: #f78c6c; }
+pre code .func { color: #82aaff; }
+
+/* ── 表格 ── */
+table {
+    width: 100%; border-collapse: separate; border-spacing: 0;
+    margin: 20px 0; border-radius: var(--radius-md); overflow: hidden;
+    border: 1px solid var(--border-light); font-size: 14px;
+}
+thead th {
+    background: var(--gradient-header); color: #fff; font-weight: 600;
+    padding: 11px 16px; text-align: left; font-size: 13px;
+}
+tbody td { padding: 10px 16px; border-bottom: 1px solid var(--border-light); color: var(--text-secondary); line-height: 1.5; }
+tbody tr:nth-child(odd) { background: var(--bg-white); }
+tbody tr:nth-child(even) { background: var(--bg-gray-50); }
+tbody tr:hover { background: var(--bg-green-50); }
+tbody tr:last-child td { border-bottom: none; }
+
+/* ── 小结框 ── */
+.summary-box {
+    background: var(--bg-white); border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg); padding: 22px 26px; margin-top: 36px;
+    position: relative; box-shadow: var(--shadow-sm);
+}
+.summary-box::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--gradient-soft); border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+.summary-box h3 { color: var(--primary-dark) !important; border-left: none !important; background: none !important; padding: 0 !important; margin: 0 0 12px 0 !important; font-size: 15px !important; }
+.summary-box ul { list-style: none; padding-left: 0; margin-left: 0; }
+.summary-box li { padding-left: 20px; position: relative; color: var(--text-secondary); margin-bottom: 6px; }
+.summary-box li::before { content: '→'; position: absolute; left: 0; color: var(--primary); font-weight: 600; }
+
+/* ── 流程图 ── */
+.flowchart {
+    display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0;
+    margin: 20px 0; padding: 24px 20px; background: var(--bg-white);
+    border-radius: var(--radius-md); border: 1px solid var(--border-light);
+}
+.flow-step {
+    background: var(--bg-green-50); border: 1px solid rgba(77,184,164,0.2);
+    border-radius: var(--radius-sm); padding: 8px 16px; color: var(--primary-dark);
+    font-size: 13px; font-weight: 500; text-align: center; white-space: nowrap;
+}
+.flow-arrow { color: var(--primary-light); font-size: 18px; margin: 0 5px; flex-shrink: 0; }
+
+/* ── 时间线 ── */
+.timeline { position: relative; padding: 10px 0 10px 34px; margin: 20px 0; }
+.timeline::before {
+    content: ''; position: absolute; left: 9px; top: 0; bottom: 0; width: 2px;
+    background: linear-gradient(180deg, var(--primary), var(--accent)); border-radius: 1px;
+}
+.timeline-item {
+    position: relative; margin-bottom: 14px; padding: 12px 16px;
+    background: var(--bg-white); border-radius: var(--radius-sm); border: 1px solid var(--border-light);
+}
+.timeline-item::before {
+    content: ''; position: absolute; left: -29px; top: 16px; width: 10px; height: 10px;
+    border-radius: 50%; background: var(--primary); border: 2px solid var(--bg-page); z-index: 1;
+}
+.timeline-item .step-title { color: var(--primary-dark); font-weight: 600; margin-bottom: 3px; font-size: 14px; }
+.timeline-item p { font-size: 13px; color: var(--text-muted); margin-bottom: 0; }
+
+/* ── 对比区块 ── */
+.compare-block { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 20px 0; }
+.compare-item { background: var(--bg-white); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: 16px 18px; }
+.compare-item.pros { border-top: 3px solid var(--primary); }
+.compare-item.cons { border-top: 3px solid #f59e0b; }
+.compare-item h4 { margin-top: 0; padding-bottom: 5px; border-bottom: none; font-size: 14px; }
+
+/* ── 架构图（分层/分支结构） ── */
+.arch-diagram {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 20px; background: var(--bg-white);
+    border: 1px solid var(--border-light); border-radius: var(--radius-md); margin: 20px 0;
+}
+.arch-row { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.arch-node {
+    padding: 8px 18px; border-radius: var(--radius-sm);
+    font-size: 13px; font-weight: 600; text-align: center; min-width: 90px; line-height: 1.4;
+}
+.arch-node.primary { background: var(--bg-green-50); border: 2px solid var(--primary); color: var(--primary-dark); }
+.arch-node.secondary { background: #fff7ed; border: 2px solid #f59e0b; color: #b45309; }
+.arch-node.accent { background: #eff6ff; border: 2px solid #3b82f6; color: #1e40af; }
+.arch-connector { color: var(--text-muted); font-size: 20px; font-weight: 700; flex-shrink: 0; }
+
+/* ── 多场景卡片 ── */
+.scenario-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 20px 0; }
+.scenario-card { padding: 16px 18px; border-radius: var(--radius-md); border-left: 4px solid; }
+.scenario-card h4 { margin-top: 0; font-size: 14px; padding-bottom: 4px; border-bottom: none; }
+.scenario-card ul { margin: 6px 0 0 0; padding-left: 16px; }
+.scenario-card li { font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; line-height: 1.5; }
+.scenario-card.blue { border-color: #3b82f6; background: #eff6ff; }
+.scenario-card.blue h4 { color: #1e40af; }
+.scenario-card.green { border-color: var(--primary); background: var(--bg-green-50); }
+.scenario-card.green h4 { color: var(--primary-dark); }
+.scenario-card.purple { border-color: #8b5cf6; background: #f5f3ff; }
+.scenario-card.purple h4 { color: #6d28d9; }
+.scenario-card.orange { border-color: #f59e0b; background: #fffbeb; }
+.scenario-card.orange h4 { color: #b45309; }
+
+/* ━━━ 面试题卡片 ━━━ */
+.question-card {
+    background: var(--bg-white); border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg); margin-bottom: 24px; overflow: hidden;
+    transition: box-shadow 0.2s;
+}
+.question-card:hover { box-shadow: var(--shadow-card-hover); }
+.question-header {
+    background: var(--gradient-header-dark); padding: 14px 22px;
+    font-size: 15px; font-weight: 600; color: #fff;
+}
+.question-section { padding: 14px 22px; border-bottom: 1px solid var(--border-light); }
+.question-section:last-child { border-bottom: none; }
+.question-section h4 {
+    color: var(--primary-dark); font-size: 12px; font-weight: 700;
+    margin-bottom: 6px; margin-top: 0; padding-bottom: 0; border-bottom: none;
+    text-transform: uppercase; letter-spacing: 2px;
+}
+.question-section p { margin-bottom: 6px; font-size: 14px; }
+.question-section.answer-section { background: var(--bg-gray-50); }
+.question-section.followup-section { background: var(--bg-green-50); }
+.keyword-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.keyword-tags .tag {
+    background: var(--bg-green-50); border: 1px solid rgba(77,184,164,0.2);
+    color: var(--primary-dark); padding: 3px 12px; border-radius: 20px;
+    font-size: 12px; font-weight: 500;
+}
+
+/* ── 面试评分标准 ── */
+.scoring-rubric {
+    border: 1px solid var(--border-light); border-radius: var(--radius-md);
+    overflow: hidden; margin: 12px 22px 14px 22px;
+}
+.score-level {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 10px 18px; border-bottom: 1px solid var(--border-light); font-size: 13px;
+}
+.score-level:last-child { border-bottom: none; }
+.score-level p { margin: 0; color: var(--text-secondary); line-height: 1.5; }
+.score-badge {
+    display: inline-block; padding: 2px 10px; border-radius: 10px;
+    font-size: 12px; font-weight: 700; white-space: nowrap; flex-shrink: 0;
+}
+.score-excellent { background: #f0fdf4; }
+.score-excellent .score-badge { background: #dcfce7; color: #15803d; }
+.score-pass { background: #fefce8; }
+.score-pass .score-badge { background: #fef3c7; color: #b45309; }
+.score-fail { background: #fef2f2; }
+.score-fail .score-badge { background: #fee2e2; color: #dc2626; }
+
+/* ── 30秒速答（面试类） ── */
+.question-section.quick-answer {
+    background: linear-gradient(135deg, #ecfdf5, #f0fdf4);
+    border-bottom: 1px solid rgba(77,184,164,0.2);
+}
+.question-section.quick-answer h4 { color: #059669; font-size: 12px; }
+.question-section.quick-answer h4::before { content: '\26A1 '; }
+.question-section.quick-answer p { color: #065f46; font-weight: 500; font-size: 15px; line-height: 1.7; }
+
+/* ── 动手试一试 ── */
+.practice-box {
+    background: linear-gradient(135deg, var(--bg-teal-50) 0%, var(--bg-green-50) 100%);
+    border: 1px solid rgba(77,184,164,0.25);
+    border-left: 4px solid var(--primary);
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    padding: 20px 22px; margin: 24px 0;
+}
+.practice-box::before {
+    content: '\1F527  动手试一试'; display: block; font-weight: 700;
+    color: var(--primary-dark); font-size: 15px; margin-bottom: 10px;
+    padding-bottom: 8px; border-bottom: 1px dashed rgba(77,184,164,0.25);
+}
+.practice-box h4 { display: none; }
+.practice-box ol, .practice-box ul { margin: 8px 0 0 0; padding-left: 20px; }
+.practice-box li { color: var(--text-secondary); margin-bottom: 6px; line-height: 1.7; }
+.practice-box p { color: var(--text-secondary); margin-bottom: 8px; }
+.practice-box code {
+    background: rgba(77,184,164,0.1); padding: 1px 6px; border-radius: 3px;
+    font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--primary-dark);
+}
+
+/* ── 检验你的理解 ── */
+.self-check {
+    background: #fefce8; border: 1px solid rgba(245,158,11,0.2);
+    border-left: 4px solid #f59e0b;
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    padding: 20px 22px; margin: 24px 0;
+}
+.self-check::before {
+    content: '\2753  检验你的理解'; display: block; font-weight: 700;
+    color: #b45309; font-size: 15px; margin-bottom: 10px;
+    padding-bottom: 8px; border-bottom: 1px dashed rgba(245,158,11,0.3);
+}
+.self-check h4 { display: none; }
+.self-check ol { margin: 8px 0 0 0; padding-left: 20px; counter-reset: check-counter; list-style: none; }
+.self-check ol li { counter-increment: check-counter; position: relative; padding-left: 8px; color: var(--text-secondary); margin-bottom: 10px; line-height: 1.7; }
+.self-check ol li::before { content: 'Q' counter(check-counter); position: absolute; left: -20px; color: #d97706; font-weight: 700; font-size: 13px; }
+.self-check p { color: var(--text-secondary); margin-bottom: 6px; }
+.self-check .check-answer { color: var(--text-muted); font-size: 13px; font-style: italic; margin-top: 4px; }
+
+/* ── 编者提示 ── */
+.editor-note {
+    background: linear-gradient(135deg, #eff6ff, #f0f7ff);
+    border: 1px solid rgba(59,130,246,0.15);
+    border-left: 3px solid #3b82f6;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    padding: 12px 16px; margin: 18px 0; font-size: 14px; color: #1e40af; line-height: 1.7;
+}
+.editor-note::before {
+    content: '\1f4d6  编者提示'; display: inline-block; font-weight: 700;
+    font-size: 11px; letter-spacing: 1.5px; margin-right: 8px;
+    padding: 1px 7px; background: rgba(59,130,246,0.1); border-radius: 3px; color: #2563eb;
+}
+
+/* ── 难度标签 ── */
+.difficulty-tag { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 13px; font-weight: 600; letter-spacing: 0.5px; }
+.diff-beginner { background: #dcfce7; color: #15803d; }
+.diff-intermediate { background: #fef3c7; color: #b45309; }
+.diff-advanced { background: #fee2e2; color: #dc2626; }
+
+/* ━━━ 章节导航栏 ━━━ */
+.chapter-nav {
+    display: flex; justify-content: center; align-items: center; gap: 12px;
+    margin-top: 40px; padding: 0 20px;
+}
+.chapter-nav a {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 10px 24px; border-radius: var(--radius-md);
+    font-size: 14px; font-weight: 600; text-decoration: none;
+    transition: all 0.2s ease; cursor: pointer;
+}
+.chapter-nav .nav-prev,
+.chapter-nav .nav-next {
+    background: var(--bg-white); color: var(--primary);
+    border: 1px solid rgba(77,184,164,0.25);
+}
+.chapter-nav .nav-prev:hover,
+.chapter-nav .nav-next:hover {
+    background: var(--bg-green-50); border-color: var(--primary);
+    box-shadow: 0 2px 8px rgba(77,184,164,0.12);
+}
+.chapter-nav .nav-catalog {
+    background: var(--gradient-main); color: #fff; border: none;
+}
+.chapter-nav .nav-catalog:hover {
+    opacity: 0.9; box-shadow: 0 2px 8px rgba(77,184,164,0.25);
+}
+.chapter-nav .nav-placeholder {
+    width: 120px;
+}
+
+/* ━━━ 页脚 ━━━ */
+.page-footer {
+    text-align: center; padding: 28px 0 16px 0; color: var(--text-muted);
+    font-size: 12px; letter-spacing: 1px;
+    border-top: 1px solid var(--border-light); margin-top: 24px;
+}
+
+
+/* ━━━ 广告：章节页眉品牌文字（零占位，不影响间距） ━━━ */
+.header-brand {
+    text-align: center;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--primary);
+    letter-spacing: 2px;
+    opacity: 0.85;
+    line-height: 1;
+    padding: 0;
+    margin: 0;
+    height: 0;
+    overflow: visible;
+    position: relative;
+    top: -22px;
+    z-index: 1;
+}
+
+/* ━━━ 广告：页脚品牌行 ━━━ */
+.footer-brand {
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+/* ━━━ 广告：完整横幅 ━━━ */
+.ad-banner {
+    margin: 36px 0 0 0;
+    padding: 24px 28px;
+    background: var(--bg-gray-50);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg);
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+}
+.ad-banner::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--gradient-soft);
+}
+.ad-banner .ad-brand {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--primary-dark);
+    letter-spacing: 2px;
+    margin-bottom: 4px;
+}
+.ad-banner .ad-divider {
+    width: 60%;
+    margin: 8px auto;
+    border: none;
+    border-top: 1px dashed var(--border-default);
+}
+.ad-banner .ad-tagline {
+    font-size: 14px;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+    line-height: 1.6;
+}
+.ad-banner .ad-cta-btn {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 10px 32px;
+    background: var(--gradient-main);
+    color: #fff;
+    border-radius: 50px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    cursor: pointer;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+.ad-banner .ad-cta-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+}
+.ad-banner .ad-offers {
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.8;
+}
+.ad-banner .ad-links {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+.ad-banner .ad-links a {
+    color: var(--primary);
+    text-decoration: none;
+}
+.ad-banner .ad-links a:hover {
+    text-decoration: underline;
+}
+.ad-banner .ad-offer-highlight {
+    font-weight: 700;
+    color: var(--primary-dark);
+    font-size: 14px;
+}
+
+/* ━━━ 目录页品牌文字（hero与stats-bar之间的白色间隙，零占位） ━━━ */
+.catalog-brand {
+    text-align: center;
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 2px;
+    opacity: 0.85;
+    line-height: 1;
+    padding: 0;
+    margin: 0;
+    height: 0;
+    overflow: visible;
+    position: relative;
+    top: -16px;
+    z-index: 1;
+}
+
+@media (max-width: 768px) {
+    .header-brand { font-size: 10px; top: -15px; }
+    .ad-banner { padding: 16px 14px; }
+    .ad-banner .ad-brand { font-size: 14px; }
+    .ad-banner .ad-tagline { font-size: 13px; }
+    .ad-banner .ad-cta-btn { padding: 8px 24px; font-size: 13px; }
+    .catalog-brand { font-size: 10px; top: -11px; }
+}
+
+</style>
+</head>
+<body>
+    <div class="chapter-container">
+        <div class="chapter-content">
+<div class="chapter-header"><h2>第27章 厂商自定义扩展</h2></div>
+        <div class="header-brand">码枢沄社 · 嵌入式体系化教程平台</div>
+
+<div class="chapter-guide">
+  <div class="guide-meta">
+    <span class="guide-meta-item"><span class="difficulty-tag diff-intermediate">进阶</span></span>
+    <span class="guide-meta-item"><span class="meta-icon">👤</span> 已掌握标准HAL接口，需要为自家手机添加独家功能的工程师</span>
+    <span class="guide-meta-item"><span class="meta-icon">🔧</span> 实现如电影模式、星空摄影、文档扫描等非标准相机功能</span>
+  </div>
+  <div class="guide-body">
+    <div class="guide-learn"><div class="guide-learn-label">本章你将学到</div><ul><li>如何在不破坏兼容性的前提下扩展HAL接口</li><li>厂商自定义元数据（Vendor Tag）的设计与使用</li><li>实现一个完整自定义功能的端到端流程</li></ul></div>
+    <div class="guide-concepts"><span class="guide-concepts-label">核心概念</span><span class="guide-concept-tag">Vendor Tag</span><span class="guide-concept-tag">自定义会话参数</span></div>
+  </div>
+</div>
+
+<p>当你的项目需要实现一个Android标准框架里没有的功能，比如“AI消除路人”或“超级月亮模式”时，标准Camera2 API和HAL接口就无能为力了。这时，你需要厂商自定义扩展。这就像给你的手机相机装上一个“官方改装套件”，既保留了原厂兼容性，又解锁了独家能力。</p>
+
+<div class="key-point">
+<h4>核心原则：向前兼容</h4>
+<p>所有自定义扩展必须在标准框架的预留机制下进行，确保安装了你的相机APK的设备能使用新功能，而未安装的设备依然能作为一台标准相机正常工作，不会崩溃。这是厂商扩展设计的铁律。</p>
+</div>
+
+<h3>27.1 扩展的三大支柱</h3>
+<p>高通平台上的厂商自定义功能，主要依靠三个技术支柱来实现：自定义会话参数、厂商元数据标签（Vendor Tag）和扩展的HAL接口。它们分别对应功能配置、数据传递和底层执行。</p>
+
+<div class="arch-diagram">
+  <div class="arch-row">
+    <div class="arch-node primary">应用层 (CameraX/自定义APK)</div>
+    <span class="arch-connector">↓</span>
+    <div class="arch-node secondary">Camera Framework</div>
+    <span class="arch-connector">↓</span>
+    <div class="arch-node accent">Camera HAL (厂商扩展)</div>
+  </div>
+  <div class="arch-row">
+    <div class="arch-node primary">自定义会话参数</div>
+    <span class="arch-connector">↘</span>
+    <div class="arch-node secondary">厂商标签 (Vendor Tag)</div>
+    <span class="arch-connector">↙</span>
+    <div class="arch-node accent">扩展接口 (Extension)</div>
+  </div>
+</div>
+
+<p>上图中，数据流是双向的。应用通过会话参数触发功能，通过Vendor Tag传递具体配置和获取状态，最终由扩展的HAL接口驱动硬件实现。</p>
+
+<h3>27.2 厂商自定义元数据标签 (Vendor Tag)</h3>
+<p>这是扩展的“血液系统”，用于在应用、Framework和HAL之间传递非标准的数据。一个Vendor Tag由命名空间、标签名和数据类型唯一确定。</p>
+
+<div class="concept-block">
+<p><strong>生活类比：</strong> 就像快递单上的“自定义备注栏”，标准快递单只有收件人、电话等固定字段，而这个备注栏可以填写“放门口”、“需冷藏”等个性化要求。<strong>技术定义：</strong> Vendor Tag是Android Camera Metadata系统预留的、供厂商定义和使用的额外数据字段，用于传递标准框架未定义的参数和状态。</p>
+</div>
+
+<p>定义Vendor Tag首先需要在HAL层注册。以下是一个在<code>QCamera3HWI.cpp</code>的<code>get_camera_info</code>中注册标签的代码片段：</p>
+
+<pre><code><span class="cmt">// 1. 定义标签静态信息</span>
+<span class="kw">static</span> <span class="kw">const</span> <span class="kw">vendor_tag_ops_t</span> mVendorTagOps = {
+    .get_tag_count = get_vendor_tag_count,
+    .get_all_tags = get_all_vendor_tags,
+    .get_section_name = get_vendor_section_name,
+    .get_tag_name = get_vendor_tag_name,
+    .get_tag_type = get_vendor_tag_type
+};
+
+<span class="cmt">// 2. 在get_camera_info中关联到camera_info</span>
+<span class="kw">int</span> <span class="func">QCamera3HardwareInterface::get_camera_info</span>(<span class="kw">int</span> camera_id, <span class="kw">struct</span> camera_info *info) {
+    ...
+    info->device_version = CAMERA_DEVICE_API_VERSION_3_5;
+    info->static_camera_characteristics = mCameraInfo.static_camera_characteristics;
+    <span class="kw">if</span> (info->device_version >= CAMERA_DEVICE_API_VERSION_3_2) {
+        info->vendor_tag_ops = &mVendorTagOps; <span class="cmt">// 关键！注册Vendor Tag操作集</span>
+    }
+    ...
+}
+</code></pre>
+
+<p>然后，你需要实现操作集中的各个回调函数。例如，定义一个控制“星空模式”曝光时间的标签：</p>
+
+<pre><code><span class="cmt">// 定义标签ID，通常从0x80000000开始以避免冲突</span>
+<span class="kw">#define</span> VENDOR_TAG_ID_STAR_TRAIL_EXPOSURE 0x80000100
+<span class="kw">enum</span> <span class="func">vendor_tag_sections</span> {
+    VENDOR_SECTION_PRIVATE = 0,
+    VENDOR_SECTION_STAR_MODE
+};
+<span class="kw">const</span> <span class="kw">char</span> *<span class="func">get_vendor_section_name</span>(<span class="kw">uint32_t</span> tag) {
+    <span class="kw">if</span> (tag >= 0x80000100 && tag < 0x80000200) {
+        <span class="kw">return</span> <span class="str">"com.vendor.camera.star"</span>; <span class="cmt">// 反向域名格式的命名空间</span>
+    }
+    <span class="kw">return</span> NULL;
+}
+<span class="kw">int</span> <span class="func">get_vendor_tag_type</span>(<span class="kw">uint32_t</span> tag) {
+    <span class="kw">if</span> (tag == VENDOR_TAG_ID_STAR_TRAIL_EXPOSURE) {
+        <span class="kw">return</span> TYPE_INT64; <span class="cmt">// 曝光时间，单位纳秒</span>
+    }
+    <span class="kw">return</span> -1;
+}
+</code></pre>
+
+<div class="tip-box warning">
+<h4>⚠️ 常见误区</h4>
+<ul>
+<li><strong>标签ID冲突：</strong> 不同模块（如相机、音频）定义标签时若未协调，可能使用相同ID，导致数据错乱。务必在项目内维护一个全局的Vendor Tag ID分配表。</li>
+<li><strong>数据类型不匹配：</strong HAL层定义的标签类型是<code>TYPE_INT64</code>，但应用层尝试写入一个字符串，这会导致Framework在设置元数据时抛出<code>ILLEGAL_ARGUMENT</code>异常。定义时必须明确并保持两端一致。</li>
+<li><strong>忘记注册：</strong> 实现了所有回调函数，但在<code>get_camera_info</code>中忘记赋值<code>info->vendor_tag_ops</code>，导致应用根本发现不了你的自定义标签。这是最常见的“坑”。</li>
+</ul>
+</div>
+
+<h3>27.3 自定义会话参数与扩展接口</h3>
+<p>仅有数据标签还不够，你需要一个“开关”来启动自定义功能，这就是自定义会话参数（Session Parameter）。同时，HAL层需要有对应的接口来处理这个新功能。</p>
+
+<table>
+<caption>标准会话参数 vs. 自定义会话参数</caption>
+<thead><tr><th>对比项</th><th>标准会话参数 (Android)</th><th>自定义会话参数 (Vendor)</th></tr></thead>
+<tbody>
+<tr><td>设置方式</td><td>通过<code>CaptureRequest</code>的键（如<code>CONTROL_AE_MODE</code>）设置</td><td>通过<code>Vendor Tag</code>设置，并标记为会话参数</td></tr>
+<tr><td>生命周期</td><td>针对单次捕获</td><td>对整个相机会话（Session）生效</td></tr>
+<tr><td>典型用途</td><td>对焦模式、防抖开关</td><td>启用“电影模式”、设置AI美颜强度</td></tr>
+<tr><td>HAL处理</td><td>标准接口<code>process_capture_request</code></td><td>可能需要扩展接口或在该接口内做特殊分支判断</td></tr>
+</tbody>
+</table>
+
+<p>在应用层，你可以这样设置一个自定义的“电影宽银幕”模式开关：</p>
+
+<pre><code><span class="cmt">// 应用层Java代码示例</span>
+CameraCharacteristics characteristics = cameraManager.getCameraCharacteristics(cameraId);
+CameraMetadataNative metadata = characteristics.getNativeCopy();
+
+<span class="cmt">// 1. 获取之前HAL注册的Vendor Tag</span>
+<span class="kw">int</span> movieModeTag = metadata.getTagFromName(<span class="str">"com.vendor.camera.cinematic.mode_enable"</span>, <span class="str">"vendor"</span>);
+<span class="kw">if</span> (movieModeTag != -1) {
+    <span class="cmt">// 2. 创建捕获请求构建器，并设置Vendor Tag值</span>
+    CaptureRequest.Builder builder = cameraDevice.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
+    builder.set(CaptureRequest.CONTROL_MODE, CameraMetadata.CONTROL_MODE_OFF); <span class="cmt">// 可能需关闭自动控制</span>
+    builder.setTag(movieModeTag, <span class="num">1</span>); <span class="cmt">// 启用电影模式</span>
+    
+    <span class="cmt">// 3. 标记该Tag为会话参数（关键步骤）</span>
+    <span class="kw">List</span>&lt;CaptureRequest&gt; sessionParamList = <span class="kw">new</span> ArrayList&lt;&gt;();
+    sessionParamList.add(builder.build());
+    cameraSession.setSessionParameters(sessionParamList);
+}
+</code></pre>
+
+<p>在HAL层，你需要在<code>process_capture_request</code>中解析这个标签，并可能触发一系列非标准操作。对于复杂的扩展，高通建议实现一个独立的扩展接口模块。</p>
+
+<div class="editor-note">
+<p><strong>编者提示：</strong> 自定义功能的实现往往涉及复杂的图像处理管线（Pipeline）配置。如果你对高通ISP Pipeline的标准配置还不熟悉，建议回顾<a href="#">第13章：ISP管道（Pipeline）配置</a>，理解基础的流配置和元数据传递机制，这是进行任何扩展的基石。</p>
+</div>
+
+<h3>27.4 实战：实现“文档扫描”增强模式</h3>
+<p>让我们通过一个具体案例，串联起整个扩展流程。假设我们要实现一个“文档扫描”模式，它能自动检测文档边缘并做透视矫正。</p>
+
+<div class="flowchart">
+  <div class="flow-step">应用：设置Vendor Tag<br/><code>com.vendor.docscan.mode = ON</code></div><span class="flow-arrow">→</span>
+  <div class="flow-step">Framework：传递Tag至HAL</div><span class="flow-arrow">→</span>
+  <div class="flow-step">HAL：识别Tag，切换至<br/>“文档扫描”专用Pipeline</div><span class="flow-arrow">→</span>
+  <div class="flow-step">ISP/GPU：执行边缘检测<br/>与透视矫正算法</div><span class="flow-arrow">→</span>
+  <div class="flow-step">HAL：通过Result Tag<br/>返回矫正后图像或状态</div>
+</div>
+
+<p><strong>步骤一：定义与注册标签。</strong> 除了模式开关，我们还需要标签来返回文档的四个角点坐标。</p>
+<pre><code><span class="cmt">// HAL层C++定义</span>
+<span class="kw">#define</span> VENDOR_TAG_DOC_SCAN_MODE     0x80001001 <span class="cmt">// TYPE_BYTE (ON/OFF)</span>
+<span class="kw">#define</span> VENDOR_TAG_DOC_CORNERS       0x80001002 <span class="cmt">// TYPE_FLOAT (4个点x,y)</span>
+<span class="cmt">// 在get_vendor_tag_name等回调函数中实现对应返回</span>
+</code></pre>
+
+<p><strong>步骤二：扩展HAL处理逻辑。</strong> 在<code>QCamera3HWI::process_capture_request</code>中：</p>
+<pre><code><span class="kw">camera_metadata_entry_t</span> entry;
+<span class="kw">int</span> rc = <span class="func">find_camera_metadata_entry</span>(request->settings,
+                                   VENDOR_TAG_DOC_SCAN_MODE,
+                                   &entry);
+<span class="kw">if</span> (rc == OK && entry.data.u8[<span class="num">0</span>] == <span class="num">1</span>) {
+    <span class="cmt">// 切换到文档扫描模式Pipeline</span>
+    <span class="func">switch_to_document_pipeline</span>();
+    <span class="cmt">// 配置ISP进行高对比度处理，可能涉及第13章的知识</span>
+    <span class="func">set_isp_parameter</span>(ISP_PARAM_EDGE_ENHANCE, <span class="num">2.5f</span>);
+    <span class="cmt">// 启动软件角点检测算法（运行在DSP或GPU上）</span>
+    <span class="func">start_corner_detection_algorithm</span>(mCurrentFrame);
+}
+</code></pre>
+
+<p><strong>步骤三：返回结果。</strong> 在填充<code>capture_result</code>时，将检测到的角点通过<code>VENDOR_TAG_DOC_CORNERS</code>标签返回给应用层，用于UI绘制或进一步处理。</p>
+
+<div class="scenario-grid">
+  <div class="scenario-card blue"><h4>轻度扩展</h4><ul><li><strong>场景：</strong> 美颜级别调节、水印开关</li><li><strong>实现：</strong> 仅使用1-2个Vendor Tag，在现有Pipeline中调节参数。</li><li><strong>性能：</strong> 几乎无额外开销。</li></ul></div>
+  <div class="scenario-card green"><h4>中度扩展</h4><ul><li><strong>场景：</strong> 超级夜景、HDR+增强</li><li><strong>实现：</strong> 需要多个Tag协同，切换预设的备用Pipeline。</li><li><strong>性能：</strong> 可能增加单帧处理耗时50-100ms。</li></ul></div>
+  <div class="scenario-card purple"><h4>重度扩展</h4><ul><li><strong>场景：</strong> 实时人像虚化、AR贴纸</li><li><strong>实现：</strong> 需要扩展接口，启动独立的算法引擎（如AI NPU）。</li><li><strong>性能：</strong> 功耗显著增加，需要精细的功耗管理（见第24章）。</li></ul></div>
+</div>
+
+<p>我在一个中端平台（骁龙778G）上实现文档扫描模式时，发现角点检测算法如果全分辨率运行，会导致预览帧率从30fps掉到15fps。解决方案是将检测算法运行在下采样的低分辨率图像上（例如1080p -> 540p），检测到文档后再在原图上做精细矫正，这样帧率可以保持在28fps以上。</p>
+
+<div class="practice-box">
+<h4>动手试一试</h4>
+<p>在模拟器或开发板上，尝试添加一个最简单的自定义功能：“手动色温调节”。标准API只提供自动白平衡或几个预设（阴天、白炽灯），我们扩展一个直接输入色温值（单位：K）的功能。</p>
+<ol>
+<li><strong>定义Vendor Tag：</strong> 在HAL层注册一个名为<code>com.vendor.camera.manual_cct</code>的标签，类型为<code>TYPE_INT32</code>，表示色温值（如2500-7500）。</li>
+<li><strong>修改HAL逻辑：</strong> 在<code>process_capture_request</code>中，如果找到该标签，则绕过标准的AWB算法，直接将值传递给ISP的CCT调节模块（通常通过<code>CAM_INTF_PARM_WHITE_BALANCE</code>参数）。</li>
+<li><strong>编写测试APK：</strong> 创建一个简单的Android应用，使用Camera2 API，通过<code>CaptureRequest.Builder.setTag()</code>来设置你定义的色温标签值，观察预览画面的颜色变化。</li>
+</ol>
+<p><strong>排错线索：</strong> 如果预览画面颜色毫无变化，首先检查日志，确认你的Vendor Tag是否被成功查找（查找返回<code>OK</code>）。然后，使用<code>camxhal3</code>的调试命令（如<code>adb logcat -s camx</code>）查看ISP是否收到了你设置的手动CCT参数。</p>
+</div>
+
+<div class="self-check">
+<h4>检验你的理解</h4>
+<ol>
+<li>为什么不能直接修改Android标准的<code>CameraMetadataTag.h</code>头文件来添加新功能？</li>
+<li>如果一个自定义功能需要同时传递一个布尔值开关和一个浮点数组参数，你应该定义几个Vendor Tag？为什么？</li>
+<li>在实现“星空轨迹”功能时，需要长达30秒的曝光。仅使用Vendor Tag来设置曝光时间参数足够吗？还需要考虑HAL层的哪些改动？</li>
+</ol>
+</div>
+
+<div class="summary-box">
+<h3>本章小结</h3>
+<ul>
+<li><strong>厂商自定义扩展是添加独家相机功能的标准化途径</strong>，核心在于利用Vendor Tag、自定义会话参数和可选的扩展接口，且必须保证向前兼容。</li>
+<li><strong>Vendor Tag是自定义数据传递的载体</strong>，必须在HAL层正确注册（实现<code>vendor_tag_ops_t</code>并关联到<code>camera_info</code>），其ID和数据类型需要在全链路保持一致。</li>
+<li><strong>实现一个完整功能需要端到端设计</strong>：从应用层设置Tag，到HAL层解析并驱动硬件或算法，最后将结果通过Tag返回，形成一个闭环。</li>
+<li><strong>性能与功耗是关键考量</strong>，复杂的自定义功能（如AI处理）需要评估其对帧率、延迟和电池的影响，并做相应优化。</li>
+</ul>
+</div>
+</div>
+        
+        <div class="ad-banner">
+    <div class="ad-brand">码枢沄社 · 嵌入式体系化教程平台</div>
+    <hr class="ad-divider">
+    <div class="ad-tagline">2000+ 实战教程 · STM32 / Linux / RTOS / 汽车电子 / 物联网…</div>
+    <a class="ad-cta-btn" href="https://link3.cc/embedded?channel=1" target="_blank" style="text-decoration:none;color:#fff;">查看全部课程</a>
+    <div class="ad-links">所有资料：<a href="https://docs.qq.com/sheet/DSUtEQUFRZ0FIT3p2?tab=BB08J2" target="_blank">https://docs.qq.com/sheet/DSUtEQUFRZ0FIT3p2?tab=BB08J2</a> &nbsp;|&nbsp; 官方网站：<a href="https://link3.cc/embedded?channel=9" target="_blank">https://link3.cc/embedded?channel=9</a></div>
+</div>
+        <div class="chapter-nav">
+            <a href="26.html" class="nav-prev">&larr; 上一章</a>
+            <a href="00.html" class="nav-catalog">返回目录</a>
+            <a href="28.html" class="nav-next">下一章 &rarr;</a>
+        </div>
+        <div class="page-footer">
+            <div class="footer-brand">码枢沄社 · 嵌入式体系化教程平台</div>
+            — 高通Camera HAL层开发项目实战 · 第27章 —
+        </div>
+    </div>
+</body>
+</html>

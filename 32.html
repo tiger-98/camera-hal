@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高通Camera HAL层开发项目实战 - 第32章 Camera HAL 单元测试</title>
+    <style>
+@import url('https://fonts.loli.net/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+    --primary: #4db8a4;
+    --primary-dark: #3a9e8c;
+    --primary-light: #6fcfbe;
+    --accent: #45a899;
+    --accent-light: #a8e6db;
+    --gradient-main: linear-gradient(135deg, #4db8a4, #5ec6b4);
+    --gradient-soft: linear-gradient(135deg, #4db8a4 0%, #5ec6b4 50%, #7dd4c6 100%);
+    --gradient-header: linear-gradient(135deg, #4db8a4, #62c9b8, #7dd4c6);
+    --gradient-header-dark: linear-gradient(135deg, #2a7d6e, #358f7f, #4db8a4);
+    --bg-page: #f6f8fa;
+    --bg-white: #ffffff;
+    --bg-gray-50: #f8f9fb;
+    --bg-gray-100: #f0f2f5;
+    --bg-green-50: #edf9f5;
+    --bg-teal-50: #f0faf7;
+    --text-primary: #1f2937;
+    --text-secondary: #4b5563;
+    --text-muted: #9ca3af;
+    --border-light: #e5e7eb;
+    --border-default: #d1d5db;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
+    --shadow-card: 0 1px 3px rgba(0,0,0,0.05), 0 1px 2px rgba(0,0,0,0.03);
+    --shadow-card-hover: 0 4px 12px rgba(77,184,164,0.12), 0 2px 4px rgba(0,0,0,0.04);
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    background: var(--bg-page);
+    color: var(--text-primary);
+    font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", 'Segoe UI', sans-serif;
+    line-height: 1.8;
+    font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ━━━ 目录页 ━━━ */
+.catalog-container { max-width: 900px; margin: 0 auto; padding: 0 24px 30px; }
+
+.catalog-hero {
+    text-align: center; padding: 30px 30px 22px;
+    background: var(--gradient-header);
+    border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+    margin-bottom: 20px; position: relative; overflow: hidden;
+}
+.catalog-hero::before {
+    content: ''; position: absolute; top: -50%; right: -15%;
+    width: 260px; height: 260px;
+    background: radial-gradient(circle, rgba(255,255,255,0.12) 0%, transparent 70%);
+    border-radius: 50%;
+}
+.catalog-hero::after {
+    content: ''; position: absolute; bottom: -40%; left: -8%;
+    width: 180px; height: 180px;
+    background: radial-gradient(circle, rgba(255,255,255,0.08) 0%, transparent 70%);
+    border-radius: 50%;
+}
+.catalog-hero h1 { font-size: 26px; font-weight: 700; color: #fff; letter-spacing: 1px; margin-bottom: 8px; position: relative; z-index: 1; }
+.catalog-hero .subtitle { color: rgba(255,255,255,0.85); font-size: 18px; font-weight: 500; letter-spacing: 2px; position: relative; z-index: 1; }
+
+/* 统计数据条 */
+.stats-bar {
+    display: flex; justify-content: center; gap: 24px;
+    padding: 14px 20px; background: var(--bg-white);
+    border: 1px solid var(--border-light); border-radius: var(--radius-lg);
+    margin-bottom: 16px; box-shadow: var(--shadow-card);
+}
+.stats-item { text-align: center; }
+.stats-number { font-size: 22px; font-weight: 700; color: var(--primary); line-height: 1.2; }
+.stats-label { font-size: 12px; color: var(--text-muted); letter-spacing: 0.5px; }
+
+/* 4列网格 */
+.catalog-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+
+.catalog-card-link { text-decoration: none; color: inherit; display: block; }
+.catalog-card-link:visited { color: inherit; }
+
+.catalog-card {
+    background: var(--bg-white); border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg); padding: 14px 14px 10px;
+    transition: all 0.2s ease; box-shadow: var(--shadow-card);
+    display: flex; flex-direction: column; height: 100%;
+}
+.catalog-card:hover {
+    border-color: rgba(77,184,164,0.35);
+    box-shadow: var(--shadow-card-hover); transform: translateY(-2px);
+}
+
+.card-number {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; border-radius: 7px;
+    background: #fef0ef; color: #e8564a;
+    font-size: 12px; font-weight: 700; margin-bottom: 6px; flex-shrink: 0;
+}
+.card-title { font-size: 14px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px; line-height: 1.35; min-height: 38px; }
+.card-points { list-style: none; padding: 0; margin: 0 0 6px 0; flex-grow: 1; }
+.card-points li { font-size: 12px; color: var(--text-secondary); line-height: 1.4; padding: 1px 0 1px 14px; position: relative; }
+.card-points li::before { content: '▸'; position: absolute; left: 0; color: var(--primary); font-size: 12px; font-weight: 700; }
+.card-action {
+    display: inline-block; font-size: 12px; font-weight: 600; color: #fff;
+    background: var(--primary); padding: 4px 14px; border-radius: 4px;
+    margin-top: 6px; transition: background 0.2s; text-align: center;
+}
+.catalog-card:hover .card-action { background: var(--primary-dark); }
+
+/* ━━━ 章节内容页 ━━━ */
+.chapter-container { max-width: 880px; margin: 0 auto; padding: 48px 40px; background: var(--bg-white); }
+
+.chapter-header {
+    background: var(--gradient-header); border-radius: var(--radius-lg);
+    padding: 28px 32px; margin-bottom: 32px; position: relative; overflow: hidden;
+}
+.chapter-header::before {
+    content: ''; position: absolute; top: -60%; right: -15%;
+    width: 220px; height: 220px;
+    background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+    border-radius: 50%;
+}
+.chapter-header h2 { color: #fff; font-size: 22px; font-weight: 700; letter-spacing: 0.5px; position: relative; z-index: 1; }
+
+/* ── 导读卡片 ── */
+.chapter-guide {
+    background: var(--bg-white); border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg); overflow: hidden;
+    margin-bottom: 28px; box-shadow: var(--shadow-card);
+}
+.guide-meta {
+    display: flex; align-items: center; flex-wrap: wrap;
+    background: var(--bg-gray-50); border-bottom: 1px solid var(--border-light); padding: 0;
+}
+.guide-meta-item {
+    display: flex; align-items: center; gap: 6px;
+    padding: 11px 18px; font-size: 13px; color: var(--text-secondary);
+    border-right: 1px solid var(--border-light); white-space: nowrap; line-height: 1;
+}
+.guide-meta-item:last-child { border-right: none; }
+.guide-meta-item .meta-icon { font-size: 14px; flex-shrink: 0; }
+.guide-body { padding: 18px 24px 20px; }
+.guide-learn { margin-bottom: 14px; }
+.guide-learn-label {
+    font-size: 13px; font-weight: 700; color: var(--primary);
+    letter-spacing: 1.5px; margin-bottom: 8px; display: block;
+}
+.guide-learn-label::before {
+    content: ''; display: inline-block; width: 7px; height: 7px;
+    border-radius: 50%; background: var(--primary); margin-right: 8px; vertical-align: middle;
+}
+.guide-learn ul { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.guide-learn li { font-size: 14px; color: var(--text-secondary); line-height: 1.7; padding-left: 16px; position: relative; }
+.guide-learn li::before { content: '▸'; position: absolute; left: 0; color: var(--accent-light); font-weight: 700; font-size: 14px; }
+.guide-concepts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.guide-concepts-label {
+    font-size: 13px; font-weight: 700; color: var(--primary);
+    letter-spacing: 1.5px; margin-right: 4px;
+}
+.guide-concepts-label::before {
+    content: ''; display: inline-block; width: 7px; height: 7px;
+    border-radius: 50%; background: var(--primary); margin-right: 8px; vertical-align: middle;
+}
+.guide-concept-tag {
+    display: inline-block; background: var(--bg-green-50);
+    border: 1px solid rgba(77,184,164,0.2);
+    color: var(--primary-dark); padding: 3px 12px; border-radius: 14px;
+    font-size: 13px; font-weight: 500;
+}
+
+.chapter-content { padding: 0; }
+.chapter-content h3 {
+    color: var(--text-primary); font-size: 17px; font-weight: 700;
+    margin: 32px 0 14px 0; padding: 10px 16px;
+    background: var(--bg-green-50); border-left: 3px solid var(--primary);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+.chapter-content h4 {
+    color: var(--text-primary); font-size: 15px; font-weight: 600;
+    margin: 22px 0 10px 0; padding-bottom: 6px; border-bottom: 1px solid var(--border-light);
+}
+.chapter-content p { color: var(--text-secondary); line-height: 1.85; margin-bottom: 14px; text-align: justify; }
+.chapter-content ul, .chapter-content ol { margin: 12px 0 16px 0; padding-left: 22px; color: var(--text-secondary); }
+.chapter-content li { margin-bottom: 6px; line-height: 1.7; padding-left: 4px; }
+.chapter-content li::marker { color: var(--primary); font-weight: 600; }
+
+/* ── 核心概念 / 重点知识 ── */
+.concept-block {
+    background: var(--bg-green-50); border: 1px solid rgba(77,184,164,0.15);
+    border-radius: var(--radius-md); padding: 18px 22px; margin: 18px 0;
+}
+.concept-block h4 { color: var(--primary-dark); border-bottom: none; margin-top: 0; padding-bottom: 4px; }
+.key-point {
+    background: var(--bg-teal-50); border: 1px solid rgba(69,168,153,0.15);
+    border-radius: var(--radius-md); padding: 18px 22px; margin: 18px 0;
+}
+.key-point h4 { color: var(--accent); border-bottom: none; margin-top: 0; }
+
+/* ── 提示框 ── */
+.tip-box {
+    background: var(--bg-gray-50); border: 1px solid var(--border-light);
+    border-left: 3px solid var(--primary);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    padding: 14px 18px; margin: 18px 0;
+}
+.tip-box::before {
+    content: 'TIP'; display: inline-block; font-weight: 700; color: var(--primary);
+    font-size: 11px; letter-spacing: 2px; margin-bottom: 5px;
+    padding: 1px 7px; background: var(--bg-green-50); border-radius: 3px;
+}
+.tip-box.warning { border-left-color: #f59e0b; background: #fffbeb; }
+.tip-box.warning::before { content: 'CAUTION'; color: #d97706; background: #fef3c7; }
+.tip-box.important { border-left-color: #ef4444; background: #fef2f2; }
+.tip-box.important::before { content: 'IMPORTANT'; color: #dc2626; background: #fee2e2; }
+
+/* ── 代码块 + 语法高亮 ── */
+pre {
+    background: #1a2332; border-radius: var(--radius-md); margin: 18px 0;
+    overflow: hidden; border: 1px solid #243447;
+}
+pre .code-header {
+    background: #243447; padding: 7px 14px; font-size: 12px; color: #8ba4b8;
+    font-family: 'JetBrains Mono', monospace; border-bottom: 1px solid #2d4052;
+}
+pre code {
+    display: block; padding: 16px 20px;
+    font-family: 'JetBrains Mono', 'Consolas', monospace;
+    font-size: 13px; line-height: 1.6; color: #e2e8f0; overflow-x: auto;
+}
+pre code .kw { color: #c792ea; }
+pre code .str { color: #c3e88d; }
+pre code .cmt { color: #546e7a; font-style: italic; }
+pre code .num { color: #f78c6c; }
+pre code .func { color: #82aaff; }
+
+/* ── 表格 ── */
+table {
+    width: 100%; border-collapse: separate; border-spacing: 0;
+    margin: 20px 0; border-radius: var(--radius-md); overflow: hidden;
+    border: 1px solid var(--border-light); font-size: 14px;
+}
+thead th {
+    background: var(--gradient-header); color: #fff; font-weight: 600;
+    padding: 11px 16px; text-align: left; font-size: 13px;
+}
+tbody td { padding: 10px 16px; border-bottom: 1px solid var(--border-light); color: var(--text-secondary); line-height: 1.5; }
+tbody tr:nth-child(odd) { background: var(--bg-white); }
+tbody tr:nth-child(even) { background: var(--bg-gray-50); }
+tbody tr:hover { background: var(--bg-green-50); }
+tbody tr:last-child td { border-bottom: none; }
+
+/* ── 小结框 ── */
+.summary-box {
+    background: var(--bg-white); border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg); padding: 22px 26px; margin-top: 36px;
+    position: relative; box-shadow: var(--shadow-sm);
+}
+.summary-box::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--gradient-soft); border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+.summary-box h3 { color: var(--primary-dark) !important; border-left: none !important; background: none !important; padding: 0 !important; margin: 0 0 12px 0 !important; font-size: 15px !important; }
+.summary-box ul { list-style: none; padding-left: 0; margin-left: 0; }
+.summary-box li { padding-left: 20px; position: relative; color: var(--text-secondary); margin-bottom: 6px; }
+.summary-box li::before { content: '→'; position: absolute; left: 0; color: var(--primary); font-weight: 600; }
+
+/* ── 流程图 ── */
+.flowchart {
+    display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0;
+    margin: 20px 0; padding: 24px 20px; background: var(--bg-white);
+    border-radius: var(--radius-md); border: 1px solid var(--border-light);
+}
+.flow-step {
+    background: var(--bg-green-50); border: 1px solid rgba(77,184,164,0.2);
+    border-radius: var(--radius-sm); padding: 8px 16px; color: var(--primary-dark);
+    font-size: 13px; font-weight: 500; text-align: center; white-space: nowrap;
+}
+.flow-arrow { color: var(--primary-light); font-size: 18px; margin: 0 5px; flex-shrink: 0; }
+
+/* ── 时间线 ── */
+.timeline { position: relative; padding: 10px 0 10px 34px; margin: 20px 0; }
+.timeline::before {
+    content: ''; position: absolute; left: 9px; top: 0; bottom: 0; width: 2px;
+    background: linear-gradient(180deg, var(--primary), var(--accent)); border-radius: 1px;
+}
+.timeline-item {
+    position: relative; margin-bottom: 14px; padding: 12px 16px;
+    background: var(--bg-white); border-radius: var(--radius-sm); border: 1px solid var(--border-light);
+}
+.timeline-item::before {
+    content: ''; position: absolute; left: -29px; top: 16px; width: 10px; height: 10px;
+    border-radius: 50%; background: var(--primary); border: 2px solid var(--bg-page); z-index: 1;
+}
+.timeline-item .step-title { color: var(--primary-dark); font-weight: 600; margin-bottom: 3px; font-size: 14px; }
+.timeline-item p { font-size: 13px; color: var(--text-muted); margin-bottom: 0; }
+
+/* ── 对比区块 ── */
+.compare-block { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 20px 0; }
+.compare-item { background: var(--bg-white); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: 16px 18px; }
+.compare-item.pros { border-top: 3px solid var(--primary); }
+.compare-item.cons { border-top: 3px solid #f59e0b; }
+.compare-item h4 { margin-top: 0; padding-bottom: 5px; border-bottom: none; font-size: 14px; }
+
+/* ── 架构图（分层/分支结构） ── */
+.arch-diagram {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 20px; background: var(--bg-white);
+    border: 1px solid var(--border-light); border-radius: var(--radius-md); margin: 20px 0;
+}
+.arch-row { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.arch-node {
+    padding: 8px 18px; border-radius: var(--radius-sm);
+    font-size: 13px; font-weight: 600; text-align: center; min-width: 90px; line-height: 1.4;
+}
+.arch-node.primary { background: var(--bg-green-50); border: 2px solid var(--primary); color: var(--primary-dark); }
+.arch-node.secondary { background: #fff7ed; border: 2px solid #f59e0b; color: #b45309; }
+.arch-node.accent { background: #eff6ff; border: 2px solid #3b82f6; color: #1e40af; }
+.arch-connector { color: var(--text-muted); font-size: 20px; font-weight: 700; flex-shrink: 0; }
+
+/* ── 多场景卡片 ── */
+.scenario-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 20px 0; }
+.scenario-card { padding: 16px 18px; border-radius: var(--radius-md); border-left: 4px solid; }
+.scenario-card h4 { margin-top: 0; font-size: 14px; padding-bottom: 4px; border-bottom: none; }
+.scenario-card ul { margin: 6px 0 0 0; padding-left: 16px; }
+.scenario-card li { font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; line-height: 1.5; }
+.scenario-card.blue { border-color: #3b82f6; background: #eff6ff; }
+.scenario-card.blue h4 { color: #1e40af; }
+.scenario-card.green { border-color: var(--primary); background: var(--bg-green-50); }
+.scenario-card.green h4 { color: var(--primary-dark); }
+.scenario-card.purple { border-color: #8b5cf6; background: #f5f3ff; }
+.scenario-card.purple h4 { color: #6d28d9; }
+.scenario-card.orange { border-color: #f59e0b; background: #fffbeb; }
+.scenario-card.orange h4 { color: #b45309; }
+
+/* ━━━ 面试题卡片 ━━━ */
+.question-card {
+    background: var(--bg-white); border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg); margin-bottom: 24px; overflow: hidden;
+    transition: box-shadow 0.2s;
+}
+.question-card:hover { box-shadow: var(--shadow-card-hover); }
+.question-header {
+    background: var(--gradient-header-dark); padding: 14px 22px;
+    font-size: 15px; font-weight: 600; color: #fff;
+}
+.question-section { padding: 14px 22px; border-bottom: 1px solid var(--border-light); }
+.question-section:last-child { border-bottom: none; }
+.question-section h4 {
+    color: var(--primary-dark); font-size: 12px; font-weight: 700;
+    margin-bottom: 6px; margin-top: 0; padding-bottom: 0; border-bottom: none;
+    text-transform: uppercase; letter-spacing: 2px;
+}
+.question-section p { margin-bottom: 6px; font-size: 14px; }
+.question-section.answer-section { background: var(--bg-gray-50); }
+.question-section.followup-section { background: var(--bg-green-50); }
+.keyword-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.keyword-tags .tag {
+    background: var(--bg-green-50); border: 1px solid rgba(77,184,164,0.2);
+    color: var(--primary-dark); padding: 3px 12px; border-radius: 20px;
+    font-size: 12px; font-weight: 500;
+}
+
+/* ── 面试评分标准 ── */
+.scoring-rubric {
+    border: 1px solid var(--border-light); border-radius: var(--radius-md);
+    overflow: hidden; margin: 12px 22px 14px 22px;
+}
+.score-level {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 10px 18px; border-bottom: 1px solid var(--border-light); font-size: 13px;
+}
+.score-level:last-child { border-bottom: none; }
+.score-level p { margin: 0; color: var(--text-secondary); line-height: 1.5; }
+.score-badge {
+    display: inline-block; padding: 2px 10px; border-radius: 10px;
+    font-size: 12px; font-weight: 700; white-space: nowrap; flex-shrink: 0;
+}
+.score-excellent { background: #f0fdf4; }
+.score-excellent .score-badge { background: #dcfce7; color: #15803d; }
+.score-pass { background: #fefce8; }
+.score-pass .score-badge { background: #fef3c7; color: #b45309; }
+.score-fail { background: #fef2f2; }
+.score-fail .score-badge { background: #fee2e2; color: #dc2626; }
+
+/* ── 30秒速答（面试类） ── */
+.question-section.quick-answer {
+    background: linear-gradient(135deg, #ecfdf5, #f0fdf4);
+    border-bottom: 1px solid rgba(77,184,164,0.2);
+}
+.question-section.quick-answer h4 { color: #059669; font-size: 12px; }
+.question-section.quick-answer h4::before { content: '\26A1 '; }
+.question-section.quick-answer p { color: #065f46; font-weight: 500; font-size: 15px; line-height: 1.7; }
+
+/* ── 动手试一试 ── */
+.practice-box {
+    background: linear-gradient(135deg, var(--bg-teal-50) 0%, var(--bg-green-50) 100%);
+    border: 1px solid rgba(77,184,164,0.25);
+    border-left: 4px solid var(--primary);
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    padding: 20px 22px; margin: 24px 0;
+}
+.practice-box::before {
+    content: '\1F527  动手试一试'; display: block; font-weight: 700;
+    color: var(--primary-dark); font-size: 15px; margin-bottom: 10px;
+    padding-bottom: 8px; border-bottom: 1px dashed rgba(77,184,164,0.25);
+}
+.practice-box h4 { display: none; }
+.practice-box ol, .practice-box ul { margin: 8px 0 0 0; padding-left: 20px; }
+.practice-box li { color: var(--text-secondary); margin-bottom: 6px; line-height: 1.7; }
+.practice-box p { color: var(--text-secondary); margin-bottom: 8px; }
+.practice-box code {
+    background: rgba(77,184,164,0.1); padding: 1px 6px; border-radius: 3px;
+    font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--primary-dark);
+}
+
+/* ── 检验你的理解 ── */
+.self-check {
+    background: #fefce8; border: 1px solid rgba(245,158,11,0.2);
+    border-left: 4px solid #f59e0b;
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    padding: 20px 22px; margin: 24px 0;
+}
+.self-check::before {
+    content: '\2753  检验你的理解'; display: block; font-weight: 700;
+    color: #b45309; font-size: 15px; margin-bottom: 10px;
+    padding-bottom: 8px; border-bottom: 1px dashed rgba(245,158,11,0.3);
+}
+.self-check h4 { display: none; }
+.self-check ol { margin: 8px 0 0 0; padding-left: 20px; counter-reset: check-counter; list-style: none; }
+.self-check ol li { counter-increment: check-counter; position: relative; padding-left: 8px; color: var(--text-secondary); margin-bottom: 10px; line-height: 1.7; }
+.self-check ol li::before { content: 'Q' counter(check-counter); position: absolute; left: -20px; color: #d97706; font-weight: 700; font-size: 13px; }
+.self-check p { color: var(--text-secondary); margin-bottom: 6px; }
+.self-check .check-answer { color: var(--text-muted); font-size: 13px; font-style: italic; margin-top: 4px; }
+
+/* ── 编者提示 ── */
+.editor-note {
+    background: linear-gradient(135deg, #eff6ff, #f0f7ff);
+    border: 1px solid rgba(59,130,246,0.15);
+    border-left: 3px solid #3b82f6;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    padding: 12px 16px; margin: 18px 0; font-size: 14px; color: #1e40af; line-height: 1.7;
+}
+.editor-note::before {
+    content: '\1f4d6  编者提示'; display: inline-block; font-weight: 700;
+    font-size: 11px; letter-spacing: 1.5px; margin-right: 8px;
+    padding: 1px 7px; background: rgba(59,130,246,0.1); border-radius: 3px; color: #2563eb;
+}
+
+/* ── 难度标签 ── */
+.difficulty-tag { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 13px; font-weight: 600; letter-spacing: 0.5px; }
+.diff-beginner { background: #dcfce7; color: #15803d; }
+.diff-intermediate { background: #fef3c7; color: #b45309; }
+.diff-advanced { background: #fee2e2; color: #dc2626; }
+
+/* ━━━ 章节导航栏 ━━━ */
+.chapter-nav {
+    display: flex; justify-content: center; align-items: center; gap: 12px;
+    margin-top: 40px; padding: 0 20px;
+}
+.chapter-nav a {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 10px 24px; border-radius: var(--radius-md);
+    font-size: 14px; font-weight: 600; text-decoration: none;
+    transition: all 0.2s ease; cursor: pointer;
+}
+.chapter-nav .nav-prev,
+.chapter-nav .nav-next {
+    background: var(--bg-white); color: var(--primary);
+    border: 1px solid rgba(77,184,164,0.25);
+}
+.chapter-nav .nav-prev:hover,
+.chapter-nav .nav-next:hover {
+    background: var(--bg-green-50); border-color: var(--primary);
+    box-shadow: 0 2px 8px rgba(77,184,164,0.12);
+}
+.chapter-nav .nav-catalog {
+    background: var(--gradient-main); color: #fff; border: none;
+}
+.chapter-nav .nav-catalog:hover {
+    opacity: 0.9; box-shadow: 0 2px 8px rgba(77,184,164,0.25);
+}
+.chapter-nav .nav-placeholder {
+    width: 120px;
+}
+
+/* ━━━ 页脚 ━━━ */
+.page-footer {
+    text-align: center; padding: 28px 0 16px 0; color: var(--text-muted);
+    font-size: 12px; letter-spacing: 1px;
+    border-top: 1px solid var(--border-light); margin-top: 24px;
+}
+
+
+/* ━━━ 广告：章节页眉品牌文字（零占位，不影响间距） ━━━ */
+.header-brand {
+    text-align: center;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--primary);
+    letter-spacing: 2px;
+    opacity: 0.85;
+    line-height: 1;
+    padding: 0;
+    margin: 0;
+    height: 0;
+    overflow: visible;
+    position: relative;
+    top: -22px;
+    z-index: 1;
+}
+
+/* ━━━ 广告：页脚品牌行 ━━━ */
+.footer-brand {
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+/* ━━━ 广告：完整横幅 ━━━ */
+.ad-banner {
+    margin: 36px 0 0 0;
+    padding: 24px 28px;
+    background: var(--bg-gray-50);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg);
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+}
+.ad-banner::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--gradient-soft);
+}
+.ad-banner .ad-brand {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--primary-dark);
+    letter-spacing: 2px;
+    margin-bottom: 4px;
+}
+.ad-banner .ad-divider {
+    width: 60%;
+    margin: 8px auto;
+    border: none;
+    border-top: 1px dashed var(--border-default);
+}
+.ad-banner .ad-tagline {
+    font-size: 14px;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+    line-height: 1.6;
+}
+.ad-banner .ad-cta-btn {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 10px 32px;
+    background: var(--gradient-main);
+    color: #fff;
+    border-radius: 50px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    cursor: pointer;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+.ad-banner .ad-cta-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+}
+.ad-banner .ad-offers {
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.8;
+}
+.ad-banner .ad-links {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+.ad-banner .ad-links a {
+    color: var(--primary);
+    text-decoration: none;
+}
+.ad-banner .ad-links a:hover {
+    text-decoration: underline;
+}
+.ad-banner .ad-offer-highlight {
+    font-weight: 700;
+    color: var(--primary-dark);
+    font-size: 14px;
+}
+
+/* ━━━ 目录页品牌文字（hero与stats-bar之间的白色间隙，零占位） ━━━ */
+.catalog-brand {
+    text-align: center;
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 2px;
+    opacity: 0.85;
+    line-height: 1;
+    padding: 0;
+    margin: 0;
+    height: 0;
+    overflow: visible;
+    position: relative;
+    top: -16px;
+    z-index: 1;
+}
+
+@media (max-width: 768px) {
+    .header-brand { font-size: 10px; top: -15px; }
+    .ad-banner { padding: 16px 14px; }
+    .ad-banner .ad-brand { font-size: 14px; }
+    .ad-banner .ad-tagline { font-size: 13px; }
+    .ad-banner .ad-cta-btn { padding: 8px 24px; font-size: 13px; }
+    .catalog-brand { font-size: 10px; top: -11px; }
+}
+
+</style>
+</head>
+<body>
+    <div class="chapter-container">
+        <div class="chapter-content">
+<div class="chapter-header"><h2>第32章 Camera HAL 单元测试</h2></div>
+        <div class="header-brand">码枢沄社 · 嵌入式体系化教程平台</div>
+
+<div class="chapter-guide">
+    <div class="guide-meta">
+      <span class="guide-meta-item"><span class="difficulty-tag diff-advanced">高级</span></span>
+      <span class="guide-meta-item"><span class="meta-icon">👤</span> 已完成HAL核心功能开发，需要保证代码质量的工程师</span>
+      <span class="guide-meta-item"><span class="meta-icon">🔧</span> 在提交代码前验证接口逻辑、资源管理与异常处理的正确性</span>
+    </div>
+    <div class="guide-body">
+      <div class="guide-learn"><div class="guide-learn-label">本章你将学到</div><ul><li>如何搭建与配置Camera HAL的单元测试环境</li><li>使用GTest/Mock编写针对HIDL/AIDL接口的测试用例</li><li>设计覆盖功能、边界与异常场景的测试策略</li></ul></div>
+      <div class="guide-concepts"><span class="guide-concepts-label">核心概念</span><span class="guide-concept-tag">GTest框架</span><span class="guide-concept-tag">Mock对象</span></div>
+    </div>
+</div>
+
+<p>凌晨两点，系统日志里突然出现一条“<span class="str">‘camera.device@3.2-impl’ service died</span>”，而崩溃前最后调用的正是你昨天刚提交的 <span class="func">setTorchMode</span> 函数。没有单元测试的HAL代码就像没有安全网的走钢丝，一次看似微小的改动，就可能引发整个相机服务的崩溃。单元测试是你的第一道，也是最重要的防线。</p>
+
+<div class="concept-block">
+<h4>什么是单元测试？</h4>
+<p><strong>生活类比：</strong> 就像汽车出厂前，会单独测试发动机的功率、变速箱的换挡，而不是直接开上路。单元测试就是对你的代码“零部件”（函数、类）进行独立验证。</p>
+<p><strong>技术定义：</strong> 在隔离的环境中，针对Camera HAL模块的最小可测试单元（如一个HIDL接口实现函数），验证其输入、输出、逻辑和异常处理是否符合预期。</p>
+</div>
+
+<h3>32.1 测试环境搭建与框架选择</h3>
+
+<p>高通平台Camera HAL的单元测试通常运行在宿主机（x86 Linux）上，而非目标设备。你需要模拟Android框架和硬件依赖。Android源码树中已经集成了强大的测试框架组合。</p>
+
+<div class="arch-diagram">
+  <div class="arch-row">
+    <div class="arch-node primary">测试用例 (YourTest.cpp)</div>
+    <span class="arch-connector">↓ 驱动</span>
+  </div>
+  <div class="arch-row">
+    <div class="arch-node secondary">Google Test (GTest)</span></div>
+    <span class="arch-connector">↘</span>
+    <div class="arch-node secondary">Google Mock (GMock)</span></div>
+  </div>
+  <div class="arch-row">
+    <span class="arch-connector">↓</span>
+    <span class="arch-connector">↓</span>
+  </div>
+  <div class="arch-row">
+    <div class="arch-node accent">被测HAL实现</div>
+    <span class="arch-connector">⇄ 模拟</span>
+    <div class="arch-node accent">Mock硬件/服务</div>
+  </div>
+</div>
+
+<p>你的 <span class="func">Android.bp</span> 或 <span class="func">Android.mk</span> 文件需要引入正确的依赖。对于HIDL HAL（如 <span class="str">android.hardware.camera.device@3.x</span>），配置示例如下：</p>
+
+<pre><code><span class="cmt">// 在对应的 Android.bp 中</span>
+cc_test {
+    name: <span class="str">"vendor.camera.hal.test"</span>,
+    srcs: [<span class="str">"**/*Test.cpp"</span>],
+    <span class="kw">static_libs</span>: [
+        <span class="str">"android.hardware.camera.device@3.2-impl"</span>, <span class="cmt">// 你的HAL实现</span>
+        <span class="str">"libgmock"</span>,
+        <span class="str">"libgtest"</span>,
+    ],
+    <span class="kw">shared_libs</span>: [
+        <span class="str">"android.hardware.camera.device@3.2"</span>, <span class="cmt">// HIDL接口</span>
+        <span class="str">"libhidlbase"</span>,
+        <span class="str">"liblog"</span>,
+    ],
+    <span class="kw">test_suites</span>: [<span class="str">"device-tests"</span>],
+}</code></pre>
+
+<p>编译后，使用 <span class="func">atest vendor.camera.hal.test</span> 命令在模拟环境或设备上执行测试。我在项目中踩过这个坑：如果忘记链接 <span class="str">libhidlbase</span>，测试进程会因无法加载HIDL传输层而直接崩溃，报错 <span class="str">“No implementation found for HIDL_FETCH_ICameraDeviceFactory”</span>。</p>
+
+<h3>32.2 核心测试策略与用例设计</h3>
+<p>Camera HAL测试不能停留在“函数能调用”的层面，必须覆盖功能、边界、异常和资源生命周期。下表是一个针对 <span class="func">open</span> 操作的测试用例设计矩阵：</p>
+
+<table>
+<thead>
+<tr><th>测试类别</th><th>测试场景描述</th><th>预期结果</th><th>验证点</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>功能正确性</strong></td><td>传入有效的camera_id（如“0”）</td><td>返回OK，并获得有效的ICameraDevice句柄</td><td>接口调用成功，句柄非空</td></tr>
+<tr><td><strong>边界值</strong></td><td>传入无效camera_id（如“100”）</td><td>返回ERROR_ILLEGAL_ARGUMENT</td><td>错误码准确</td></tr>
+<tr><td rowspan="2"><strong>异常场景</strong></td><td>重复打开同一个camera_id</td><td>第二次返回ERROR_CAMERA_IN_USE</td><td>资源锁机制生效</td></tr>
+<tr><td>在打开过程中模拟底层驱动失败</td><td>返回ERROR_DEVICE</td><td>异常传递正确</td></tr>
+<tr><td><strong>资源生命周期</strong></td><td>打开后立即关闭，再重复100次</td><td>无内存泄漏，无句柄残留</td><td>使用Valgrind或ASan检查</td></tr>
+</tbody>
+</table>
+
+<div class="key-point">
+<h4>必须测试的HAL核心接口</h4>
+<ul>
+<li><strong>设备枚举 (getCameraIdList, getCameraCharacteristics):</strong> 验证返回的ID列表和元数据与 <span class="func">camera_config.xml</span> 配置一致。</li>
+<li><strong>会话管理 (open, close, createStream):</strong> 重点测试并发、资源泄漏和错误恢复。</li>
+<li><strong>请求循环 (submitRequest, processCaptureResult):</strong> 模拟框架下发请求，验证结果回调、Buffer管理和3A元数据填充。</li>
+<li><strong>异步操作 (flush, configureStreams):</strong> 测试超时、取消和重入安全性。</li>
+</ul>
+</div>
+
+<p>实际开发中，大部分团队会为每个HIDL接口方法编写至少一个正向测试和多个反向（失败）测试。例如，测试 <span class="func">configureStreams</span> 时，你需要构造包含不同分辨率、格式、方向组合的流配置，并验证HAL是否成功配置底层Pipeline或返回合理的错误。</p>
+
+<h3>32.3 使用GMock模拟依赖</h3>
+<p>HAL单元测试的关键是“隔离”。你不能依赖真实的Camera驱动、传感器或Android CameraService。GMock允许你创建这些依赖的“替身”（Mock对象），并预设它们的行为。</p>
+
+<p><strong>生活类比：</strong> 测试手机通话功能时，不需要真的建一个基站，而是用一个信号模拟器来模拟网络。GMock就是这个“信号模拟器”。</p>
+
+<p>假设你的HAL实现依赖一个名为 <span class="func">ICameraHardwareInterface</span> 的底层硬件操作类。首先，使用 <span class="func">MOCK_METHOD</span> 宏定义它的Mock版本：</p>
+
+<pre><code><span class="cmt">// MockCameraHardware.h</span>
+<span class="kw">class</span> MockCameraHardware : <span class="kw">public</span> ICameraHardwareInterface {
+<span class="kw">public</span>:
+    <span class="cmt">// 模拟 openSensor 方法，返回 Status，接受一个 int 参数</span>
+    <span class="func">MOCK_METHOD</span>(Status, openSensor, (<span class="kw">int</span> cameraId), (<span class="kw">override</span>));
+    <span class="cmt">// 模拟 configureStream 方法</span>
+    <span class="func">MOCK_METHOD</span>(Status, configureStream, (<span class="kw">const</span> StreamConfig& config), (<span class="kw">override</span>));
+};</code></pre>
+
+<p>接着，在测试用例中，你可以精确控制这个Mock对象的行为：</p>
+
+<pre><code><span class="func">TEST_F</span>(CameraDeviceHidlTest, OpenCamera_Success) {
+    <span class="kw">using</span> <span class="kw">namespace</span> testing;
+
+    MockCameraHardware mockHardware;
+    <span class="cmt">// 1. 预设行为：当调用 openSensor(0) 时，返回 Status::OK</span>
+    <span class="func">EXPECT_CALL</span>(mockHardware, openSensor(<span class="num">0</span>))
+        .<span class="func">WillOnce</span>(Return(Status::OK));
+
+    <span class="cmt">// 2. 注入Mock对象到你的HAL实现（通常通过构造函数或setter）</span>
+    <span class="kw">auto</span> deviceImpl = <span class="func">sp&lt;CameraDevice&gt;::make</span>(mockHardware);
+
+    <span class="cmt">// 3. 执行测试</span>
+    <span class="kw">auto</span> status = deviceImpl-><span class="func">open</span>(<span class="str">"0"</span>, <span class="cmt">/* callback */</span> <span class="kw">nullptr</span>);
+
+    <span class="cmt">// 4. 断言结果</span>
+    <span class="func">EXPECT_TRUE</span>(status.isOk());
+    <span class="cmt">// 5. GMock会自动验证 openSensor(0) 是否被如预期调用了一次</span>
+}</code></pre>
+
+<div class="tip-box warning">
+<h4>⚠️ 常见误区</h4>
+<ul>
+<li><strong>过度模拟：</strong> 把被测类本身也Mock掉了，导致测试毫无意义。Mock的对象应仅限于<strong>外部依赖</strong>（如硬件层、其他服务）。</li>
+<li><strong>行为预设过于宽松：</strong> 使用 <span class="func">AnyNumber()</span> 或 <span class="func">WillRepeatedly()</span> 而不加限制，可能掩盖了函数被错误地多次调用的问题。</li>
+<li><strong>忽略线程安全：</strong> HAL回调通常在独立的线程中触发。测试中如果直接使用 <span class="func">EXPECT_CALL</span>，可能因线程不同而导致断言失败。应使用 <span class="func">NiceMock</span> 或线程安全的Action。</li>
+</ul>
+</div>
+
+<p>对于更复杂的场景，比如测试 <span class="func">processCaptureRequest</span> 的异步回调，你需要使用 <span class="func">Invoke</span> 或 <span class="func">SaveArg</span> 等Action来捕获回调参数并进行断言。</p>
+
+<div class="editor-note">
+<p><strong>编者提示：</strong> 在编写模拟硬件行为的测试时，你需要深刻理解Camera硬件和ISP管道的工作原理。如果你对高通平台的Sensor驱动、ISP配置和3A算法流程还不熟悉，建议回顾第12章《3A算法集成与控制》和第13章《ISP管道（Pipeline）配置》，这能帮助你设计出更贴近真实硬件反应的Mock行为。</p>
+</div>
+
+<h3>32.4 测试执行、覆盖率与持续集成</h3>
+<p>编写完测试用例后，你需要执行它们并衡量测试的完备性。在AOSP环境中，使用 <span class="func">mm</span> 或 <span class="func">mma</span> 编译测试模块，然后通过以下方式运行：</p>
+
+<div class="flowchart">
+  <div class="flow-step">编译测试模块<br><code>mma -j32</code></div><span class="flow-arrow">→</span>
+  <div class="flow-step">推送至设备<br><code>adb sync</code></div><span class="flow-arrow">→</span>
+  <div class="flow-step">执行测试<br><code>atest vendor.camera.hal.test</code></div><span class="flow-arrow">→</span>
+  <div class="flow-step">生成报告<br><code>--logcat-on-failure</code></div>
+</div>
+
+<p>我强烈推荐将单元测试集成到你的Gerrit代码评审流程中。在项目的 <span class="func">repo-hooks</span> 或 <span class="func">pre-upload</span> 脚本中加入测试执行步骤，确保任何提交都不会破坏现有功能。同时，使用GCOV或LLVM的源代码覆盖率工具来生成报告，目标是核心HAL接口的<strong>行覆盖率不低于80%</strong>，分支覆盖率不低于70%。</p>
+
+<div class="scenario-grid">
+  <div class="scenario-card blue"><h4>场景：测试拍照结果回调</h4><ul><li><strong>模拟：</strong> Mock硬件层，使其在收到请求后，立即“合成”一帧图像数据。</li><li><strong>验证：</strong> 在Mock的回调函数中，检查收到的CaptureResult是否包含正确的帧号、元数据（如曝光时间、增益）和Buffer状态。</li><li><strong>陷阱：</strong> 注意Buffer的所有权转移，测试后需确保Buffer被正确释放，避免“Buffer被重复入队”的错误。</li></ul></div>
+  <div class="scenario-card green"><h4>场景：测试多摄像头切换</h4><ul><li><strong>模拟：</strong> 创建两个Mock硬件对象，分别对应广角和长焦摄像头。</li><li><strong>验证：</strong> 快速交替调用两个CameraDevice的open/close/configureStreams，检查资源竞争和状态残留。</li><li><strong>数据：</strong> 记录每次操作耗时，确保符合<strong>&lt;200ms</strong>的性能要求。</li></ul></div>
+  <div class="scenario-card purple"><h4>场景：测试异常断电恢复</h4><ul><li><strong>模拟：</strong> 在processCaptureRequest执行中，让Mock硬件抛出模拟的“硬件失效”异常。</li><li><strong>验证：</strong> HAL是否能通过ERROR_DEVICE错误码正确上报，并且后续调用flush或close不会崩溃。</li><li><strong>线索：</strong> 检查日志中是否有“attempt to recover hardware”等相关信息。</li></ul></div>
+</div>
+
+<p>如果测试失败，首先查看详细的logcat输出。GTest失败会打印出期望值和实际值。对于HIDL相关的错误，关注 <span class="str">“Binder transaction failed”</span> 或 <span class="str">“DeadObjectException”</span>，这通常意味着跨进程通信出了问题，可能是你的Mock对象生命周期管理不当。</p>
+
+<div class="practice-box">
+<h4>动手试一试</h4>
+<p>1. <strong>环境搭建：</strong> 在你的AOSP工作目录下，找到 <span class="func">hardware/interfaces/camera/</span> 下的某个HAL实现（例如device/3.2/）。尝试在其目录下创建一个 <span class="func">tests/</span> 文件夹，并编写一个最简单的 <span class="func">Android.bp</span> 和 <span class="func">EmptyTest.cpp</span>，确保能编译通过。<br>
+2. <strong>编写第一个测试：</strong> 为你实现的某个简单HIDL接口方法（例如 <span class="func">getCameraIdList</span>）编写一个正向测试。先不模拟任何依赖，直接调用真实实现，验证其基本功能。<br>
+3. <strong>引入Mock：</strong> 识别出该函数依赖的一个外部组件（如读取配置文件的类），为其创建Mock，并修改测试，通过Mock预设配置文件内容，验证函数返回是否正确。</p>
+</div>
+
+<div class="self-check">
+<h4>检验你的理解</h4>
+<ol>
+<li>为什么Camera HAL单元测试通常要在宿主机上进行，而不是直接在Android设备上运行？</li>
+<li>当测试一个需要异步回调的HAL接口（如 `processCaptureRequest`）时，使用GMock的 `EXPECT_CALL` 直接断言回调发生，可能会遇到什么问题？应如何解决？</li>
+<li>如果单元测试覆盖率报告显示 `configureStreams` 函数中一个处理“旋转角度为90度”的代码分支未被覆盖，你应该设计一个怎样的测试用例来覆盖它？</li>
+</ol>
+</div>
+
+<div class="summary-box">
+<h3>本章小结</h3>
+<ul>
+<li>单元测试是保障Camera HAL代码质量、防止回归错误的基石，核心思想是隔离测试。</li>
+<li>Android平台使用GTest+GMock框架，通过Mock外部依赖（硬件、服务）来创建纯净的测试环境。</li>
+<li>有效的测试用例设计需覆盖功能正确性、边界值、异常场景和资源生命周期四大类别。</li>
+<li>将测试集成到持续集成流程并监控代码覆盖率，是确保HAL长期稳定的必要实践。</li>
+<li>阅读测试失败日志和覆盖率报告，是定位问题和完善测试的关键技能。</li>
+</ul>
+</div>
+</div>
+        
+        <div class="chapter-nav">
+            <a href="31.html" class="nav-prev">&larr; 上一章</a>
+            <a href="00.html" class="nav-catalog">返回目录</a>
+            <a href="33.html" class="nav-next">下一章 &rarr;</a>
+        </div>
+        <div class="page-footer">
+            <div class="footer-brand">码枢沄社 · 嵌入式体系化教程平台</div>
+            — 高通Camera HAL层开发项目实战 · 第32章 —
+        </div>
+    </div>
+</body>
+</html>

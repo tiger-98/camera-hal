@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高通Camera HAL层开发项目实战 - 第9章 拍照流配置与捕获</title>
+    <style>
+@import url('https://fonts.loli.net/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+    --primary: #4db8a4;
+    --primary-dark: #3a9e8c;
+    --primary-light: #6fcfbe;
+    --accent: #45a899;
+    --accent-light: #a8e6db;
+    --gradient-main: linear-gradient(135deg, #4db8a4, #5ec6b4);
+    --gradient-soft: linear-gradient(135deg, #4db8a4 0%, #5ec6b4 50%, #7dd4c6 100%);
+    --gradient-header: linear-gradient(135deg, #4db8a4, #62c9b8, #7dd4c6);
+    --gradient-header-dark: linear-gradient(135deg, #2a7d6e, #358f7f, #4db8a4);
+    --bg-page: #f6f8fa;
+    --bg-white: #ffffff;
+    --bg-gray-50: #f8f9fb;
+    --bg-gray-100: #f0f2f5;
+    --bg-green-50: #edf9f5;
+    --bg-teal-50: #f0faf7;
+    --text-primary: #1f2937;
+    --text-secondary: #4b5563;
+    --text-muted: #9ca3af;
+    --border-light: #e5e7eb;
+    --border-default: #d1d5db;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
+    --shadow-card: 0 1px 3px rgba(0,0,0,0.05), 0 1px 2px rgba(0,0,0,0.03);
+    --shadow-card-hover: 0 4px 12px rgba(77,184,164,0.12), 0 2px 4px rgba(0,0,0,0.04);
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    background: var(--bg-page);
+    color: var(--text-primary);
+    font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", 'Segoe UI', sans-serif;
+    line-height: 1.8;
+    font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ━━━ 目录页 ━━━ */
+.catalog-container { max-width: 900px; margin: 0 auto; padding: 0 24px 30px; }
+
+.catalog-hero {
+    text-align: center; padding: 30px 30px 22px;
+    background: var(--gradient-header);
+    border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+    margin-bottom: 20px; position: relative; overflow: hidden;
+}
+.catalog-hero::before {
+    content: ''; position: absolute; top: -50%; right: -15%;
+    width: 260px; height: 260px;
+    background: radial-gradient(circle, rgba(255,255,255,0.12) 0%, transparent 70%);
+    border-radius: 50%;
+}
+.catalog-hero::after {
+    content: ''; position: absolute; bottom: -40%; left: -8%;
+    width: 180px; height: 180px;
+    background: radial-gradient(circle, rgba(255,255,255,0.08) 0%, transparent 70%);
+    border-radius: 50%;
+}
+.catalog-hero h1 { font-size: 26px; font-weight: 700; color: #fff; letter-spacing: 1px; margin-bottom: 8px; position: relative; z-index: 1; }
+.catalog-hero .subtitle { color: rgba(255,255,255,0.85); font-size: 18px; font-weight: 500; letter-spacing: 2px; position: relative; z-index: 1; }
+
+/* 统计数据条 */
+.stats-bar {
+    display: flex; justify-content: center; gap: 24px;
+    padding: 14px 20px; background: var(--bg-white);
+    border: 1px solid var(--border-light); border-radius: var(--radius-lg);
+    margin-bottom: 16px; box-shadow: var(--shadow-card);
+}
+.stats-item { text-align: center; }
+.stats-number { font-size: 22px; font-weight: 700; color: var(--primary); line-height: 1.2; }
+.stats-label { font-size: 12px; color: var(--text-muted); letter-spacing: 0.5px; }
+
+/* 4列网格 */
+.catalog-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+
+.catalog-card-link { text-decoration: none; color: inherit; display: block; }
+.catalog-card-link:visited { color: inherit; }
+
+.catalog-card {
+    background: var(--bg-white); border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg); padding: 14px 14px 10px;
+    transition: all 0.2s ease; box-shadow: var(--shadow-card);
+    display: flex; flex-direction: column; height: 100%;
+}
+.catalog-card:hover {
+    border-color: rgba(77,184,164,0.35);
+    box-shadow: var(--shadow-card-hover); transform: translateY(-2px);
+}
+
+.card-number {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; border-radius: 7px;
+    background: #fef0ef; color: #e8564a;
+    font-size: 12px; font-weight: 700; margin-bottom: 6px; flex-shrink: 0;
+}
+.card-title { font-size: 14px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px; line-height: 1.35; min-height: 38px; }
+.card-points { list-style: none; padding: 0; margin: 0 0 6px 0; flex-grow: 1; }
+.card-points li { font-size: 12px; color: var(--text-secondary); line-height: 1.4; padding: 1px 0 1px 14px; position: relative; }
+.card-points li::before { content: '▸'; position: absolute; left: 0; color: var(--primary); font-size: 12px; font-weight: 700; }
+.card-action {
+    display: inline-block; font-size: 12px; font-weight: 600; color: #fff;
+    background: var(--primary); padding: 4px 14px; border-radius: 4px;
+    margin-top: 6px; transition: background 0.2s; text-align: center;
+}
+.catalog-card:hover .card-action { background: var(--primary-dark); }
+
+/* ━━━ 章节内容页 ━━━ */
+.chapter-container { max-width: 880px; margin: 0 auto; padding: 48px 40px; background: var(--bg-white); }
+
+.chapter-header {
+    background: var(--gradient-header); border-radius: var(--radius-lg);
+    padding: 28px 32px; margin-bottom: 32px; position: relative; overflow: hidden;
+}
+.chapter-header::before {
+    content: ''; position: absolute; top: -60%; right: -15%;
+    width: 220px; height: 220px;
+    background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+    border-radius: 50%;
+}
+.chapter-header h2 { color: #fff; font-size: 22px; font-weight: 700; letter-spacing: 0.5px; position: relative; z-index: 1; }
+
+/* ── 导读卡片 ── */
+.chapter-guide {
+    background: var(--bg-white); border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg); overflow: hidden;
+    margin-bottom: 28px; box-shadow: var(--shadow-card);
+}
+.guide-meta {
+    display: flex; align-items: center; flex-wrap: wrap;
+    background: var(--bg-gray-50); border-bottom: 1px solid var(--border-light); padding: 0;
+}
+.guide-meta-item {
+    display: flex; align-items: center; gap: 6px;
+    padding: 11px 18px; font-size: 13px; color: var(--text-secondary);
+    border-right: 1px solid var(--border-light); white-space: nowrap; line-height: 1;
+}
+.guide-meta-item:last-child { border-right: none; }
+.guide-meta-item .meta-icon { font-size: 14px; flex-shrink: 0; }
+.guide-body { padding: 18px 24px 20px; }
+.guide-learn { margin-bottom: 14px; }
+.guide-learn-label {
+    font-size: 13px; font-weight: 700; color: var(--primary);
+    letter-spacing: 1.5px; margin-bottom: 8px; display: block;
+}
+.guide-learn-label::before {
+    content: ''; display: inline-block; width: 7px; height: 7px;
+    border-radius: 50%; background: var(--primary); margin-right: 8px; vertical-align: middle;
+}
+.guide-learn ul { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.guide-learn li { font-size: 14px; color: var(--text-secondary); line-height: 1.7; padding-left: 16px; position: relative; }
+.guide-learn li::before { content: '▸'; position: absolute; left: 0; color: var(--accent-light); font-weight: 700; font-size: 14px; }
+.guide-concepts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.guide-concepts-label {
+    font-size: 13px; font-weight: 700; color: var(--primary);
+    letter-spacing: 1.5px; margin-right: 4px;
+}
+.guide-concepts-label::before {
+    content: ''; display: inline-block; width: 7px; height: 7px;
+    border-radius: 50%; background: var(--primary); margin-right: 8px; vertical-align: middle;
+}
+.guide-concept-tag {
+    display: inline-block; background: var(--bg-green-50);
+    border: 1px solid rgba(77,184,164,0.2);
+    color: var(--primary-dark); padding: 3px 12px; border-radius: 14px;
+    font-size: 13px; font-weight: 500;
+}
+
+.chapter-content { padding: 0; }
+.chapter-content h3 {
+    color: var(--text-primary); font-size: 17px; font-weight: 700;
+    margin: 32px 0 14px 0; padding: 10px 16px;
+    background: var(--bg-green-50); border-left: 3px solid var(--primary);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+.chapter-content h4 {
+    color: var(--text-primary); font-size: 15px; font-weight: 600;
+    margin: 22px 0 10px 0; padding-bottom: 6px; border-bottom: 1px solid var(--border-light);
+}
+.chapter-content p { color: var(--text-secondary); line-height: 1.85; margin-bottom: 14px; text-align: justify; }
+.chapter-content ul, .chapter-content ol { margin: 12px 0 16px 0; padding-left: 22px; color: var(--text-secondary); }
+.chapter-content li { margin-bottom: 6px; line-height: 1.7; padding-left: 4px; }
+.chapter-content li::marker { color: var(--primary); font-weight: 600; }
+
+/* ── 核心概念 / 重点知识 ── */
+.concept-block {
+    background: var(--bg-green-50); border: 1px solid rgba(77,184,164,0.15);
+    border-radius: var(--radius-md); padding: 18px 22px; margin: 18px 0;
+}
+.concept-block h4 { color: var(--primary-dark); border-bottom: none; margin-top: 0; padding-bottom: 4px; }
+.key-point {
+    background: var(--bg-teal-50); border: 1px solid rgba(69,168,153,0.15);
+    border-radius: var(--radius-md); padding: 18px 22px; margin: 18px 0;
+}
+.key-point h4 { color: var(--accent); border-bottom: none; margin-top: 0; }
+
+/* ── 提示框 ── */
+.tip-box {
+    background: var(--bg-gray-50); border: 1px solid var(--border-light);
+    border-left: 3px solid var(--primary);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    padding: 14px 18px; margin: 18px 0;
+}
+.tip-box::before {
+    content: 'TIP'; display: inline-block; font-weight: 700; color: var(--primary);
+    font-size: 11px; letter-spacing: 2px; margin-bottom: 5px;
+    padding: 1px 7px; background: var(--bg-green-50); border-radius: 3px;
+}
+.tip-box.warning { border-left-color: #f59e0b; background: #fffbeb; }
+.tip-box.warning::before { content: 'CAUTION'; color: #d97706; background: #fef3c7; }
+.tip-box.important { border-left-color: #ef4444; background: #fef2f2; }
+.tip-box.important::before { content: 'IMPORTANT'; color: #dc2626; background: #fee2e2; }
+
+/* ── 代码块 + 语法高亮 ── */
+pre {
+    background: #1a2332; border-radius: var(--radius-md); margin: 18px 0;
+    overflow: hidden; border: 1px solid #243447;
+}
+pre .code-header {
+    background: #243447; padding: 7px 14px; font-size: 12px; color: #8ba4b8;
+    font-family: 'JetBrains Mono', monospace; border-bottom: 1px solid #2d4052;
+}
+pre code {
+    display: block; padding: 16px 20px;
+    font-family: 'JetBrains Mono', 'Consolas', monospace;
+    font-size: 13px; line-height: 1.6; color: #e2e8f0; overflow-x: auto;
+}
+pre code .kw { color: #c792ea; }
+pre code .str { color: #c3e88d; }
+pre code .cmt { color: #546e7a; font-style: italic; }
+pre code .num { color: #f78c6c; }
+pre code .func { color: #82aaff; }
+
+/* ── 表格 ── */
+table {
+    width: 100%; border-collapse: separate; border-spacing: 0;
+    margin: 20px 0; border-radius: var(--radius-md); overflow: hidden;
+    border: 1px solid var(--border-light); font-size: 14px;
+}
+thead th {
+    background: var(--gradient-header); color: #fff; font-weight: 600;
+    padding: 11px 16px; text-align: left; font-size: 13px;
+}
+tbody td { padding: 10px 16px; border-bottom: 1px solid var(--border-light); color: var(--text-secondary); line-height: 1.5; }
+tbody tr:nth-child(odd) { background: var(--bg-white); }
+tbody tr:nth-child(even) { background: var(--bg-gray-50); }
+tbody tr:hover { background: var(--bg-green-50); }
+tbody tr:last-child td { border-bottom: none; }
+
+/* ── 小结框 ── */
+.summary-box {
+    background: var(--bg-white); border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg); padding: 22px 26px; margin-top: 36px;
+    position: relative; box-shadow: var(--shadow-sm);
+}
+.summary-box::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--gradient-soft); border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+.summary-box h3 { color: var(--primary-dark) !important; border-left: none !important; background: none !important; padding: 0 !important; margin: 0 0 12px 0 !important; font-size: 15px !important; }
+.summary-box ul { list-style: none; padding-left: 0; margin-left: 0; }
+.summary-box li { padding-left: 20px; position: relative; color: var(--text-secondary); margin-bottom: 6px; }
+.summary-box li::before { content: '→'; position: absolute; left: 0; color: var(--primary); font-weight: 600; }
+
+/* ── 流程图 ── */
+.flowchart {
+    display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0;
+    margin: 20px 0; padding: 24px 20px; background: var(--bg-white);
+    border-radius: var(--radius-md); border: 1px solid var(--border-light);
+}
+.flow-step {
+    background: var(--bg-green-50); border: 1px solid rgba(77,184,164,0.2);
+    border-radius: var(--radius-sm); padding: 8px 16px; color: var(--primary-dark);
+    font-size: 13px; font-weight: 500; text-align: center; white-space: nowrap;
+}
+.flow-arrow { color: var(--primary-light); font-size: 18px; margin: 0 5px; flex-shrink: 0; }
+
+/* ── 时间线 ── */
+.timeline { position: relative; padding: 10px 0 10px 34px; margin: 20px 0; }
+.timeline::before {
+    content: ''; position: absolute; left: 9px; top: 0; bottom: 0; width: 2px;
+    background: linear-gradient(180deg, var(--primary), var(--accent)); border-radius: 1px;
+}
+.timeline-item {
+    position: relative; margin-bottom: 14px; padding: 12px 16px;
+    background: var(--bg-white); border-radius: var(--radius-sm); border: 1px solid var(--border-light);
+}
+.timeline-item::before {
+    content: ''; position: absolute; left: -29px; top: 16px; width: 10px; height: 10px;
+    border-radius: 50%; background: var(--primary); border: 2px solid var(--bg-page); z-index: 1;
+}
+.timeline-item .step-title { color: var(--primary-dark); font-weight: 600; margin-bottom: 3px; font-size: 14px; }
+.timeline-item p { font-size: 13px; color: var(--text-muted); margin-bottom: 0; }
+
+/* ── 对比区块 ── */
+.compare-block { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 20px 0; }
+.compare-item { background: var(--bg-white); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: 16px 18px; }
+.compare-item.pros { border-top: 3px solid var(--primary); }
+.compare-item.cons { border-top: 3px solid #f59e0b; }
+.compare-item h4 { margin-top: 0; padding-bottom: 5px; border-bottom: none; font-size: 14px; }
+
+/* ── 架构图（分层/分支结构） ── */
+.arch-diagram {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 20px; background: var(--bg-white);
+    border: 1px solid var(--border-light); border-radius: var(--radius-md); margin: 20px 0;
+}
+.arch-row { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.arch-node {
+    padding: 8px 18px; border-radius: var(--radius-sm);
+    font-size: 13px; font-weight: 600; text-align: center; min-width: 90px; line-height: 1.4;
+}
+.arch-node.primary { background: var(--bg-green-50); border: 2px solid var(--primary); color: var(--primary-dark); }
+.arch-node.secondary { background: #fff7ed; border: 2px solid #f59e0b; color: #b45309; }
+.arch-node.accent { background: #eff6ff; border: 2px solid #3b82f6; color: #1e40af; }
+.arch-connector { color: var(--text-muted); font-size: 20px; font-weight: 700; flex-shrink: 0; }
+
+/* ── 多场景卡片 ── */
+.scenario-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 20px 0; }
+.scenario-card { padding: 16px 18px; border-radius: var(--radius-md); border-left: 4px solid; }
+.scenario-card h4 { margin-top: 0; font-size: 14px; padding-bottom: 4px; border-bottom: none; }
+.scenario-card ul { margin: 6px 0 0 0; padding-left: 16px; }
+.scenario-card li { font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; line-height: 1.5; }
+.scenario-card.blue { border-color: #3b82f6; background: #eff6ff; }
+.scenario-card.blue h4 { color: #1e40af; }
+.scenario-card.green { border-color: var(--primary); background: var(--bg-green-50); }
+.scenario-card.green h4 { color: var(--primary-dark); }
+.scenario-card.purple { border-color: #8b5cf6; background: #f5f3ff; }
+.scenario-card.purple h4 { color: #6d28d9; }
+.scenario-card.orange { border-color: #f59e0b; background: #fffbeb; }
+.scenario-card.orange h4 { color: #b45309; }
+
+/* ━━━ 面试题卡片 ━━━ */
+.question-card {
+    background: var(--bg-white); border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg); margin-bottom: 24px; overflow: hidden;
+    transition: box-shadow 0.2s;
+}
+.question-card:hover { box-shadow: var(--shadow-card-hover); }
+.question-header {
+    background: var(--gradient-header-dark); padding: 14px 22px;
+    font-size: 15px; font-weight: 600; color: #fff;
+}
+.question-section { padding: 14px 22px; border-bottom: 1px solid var(--border-light); }
+.question-section:last-child { border-bottom: none; }
+.question-section h4 {
+    color: var(--primary-dark); font-size: 12px; font-weight: 700;
+    margin-bottom: 6px; margin-top: 0; padding-bottom: 0; border-bottom: none;
+    text-transform: uppercase; letter-spacing: 2px;
+}
+.question-section p { margin-bottom: 6px; font-size: 14px; }
+.question-section.answer-section { background: var(--bg-gray-50); }
+.question-section.followup-section { background: var(--bg-green-50); }
+.keyword-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.keyword-tags .tag {
+    background: var(--bg-green-50); border: 1px solid rgba(77,184,164,0.2);
+    color: var(--primary-dark); padding: 3px 12px; border-radius: 20px;
+    font-size: 12px; font-weight: 500;
+}
+
+/* ── 面试评分标准 ── */
+.scoring-rubric {
+    border: 1px solid var(--border-light); border-radius: var(--radius-md);
+    overflow: hidden; margin: 12px 22px 14px 22px;
+}
+.score-level {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 10px 18px; border-bottom: 1px solid var(--border-light); font-size: 13px;
+}
+.score-level:last-child { border-bottom: none; }
+.score-level p { margin: 0; color: var(--text-secondary); line-height: 1.5; }
+.score-badge {
+    display: inline-block; padding: 2px 10px; border-radius: 10px;
+    font-size: 12px; font-weight: 700; white-space: nowrap; flex-shrink: 0;
+}
+.score-excellent { background: #f0fdf4; }
+.score-excellent .score-badge { background: #dcfce7; color: #15803d; }
+.score-pass { background: #fefce8; }
+.score-pass .score-badge { background: #fef3c7; color: #b45309; }
+.score-fail { background: #fef2f2; }
+.score-fail .score-badge { background: #fee2e2; color: #dc2626; }
+
+/* ── 30秒速答（面试类） ── */
+.question-section.quick-answer {
+    background: linear-gradient(135deg, #ecfdf5, #f0fdf4);
+    border-bottom: 1px solid rgba(77,184,164,0.2);
+}
+.question-section.quick-answer h4 { color: #059669; font-size: 12px; }
+.question-section.quick-answer h4::before { content: '\26A1 '; }
+.question-section.quick-answer p { color: #065f46; font-weight: 500; font-size: 15px; line-height: 1.7; }
+
+/* ── 动手试一试 ── */
+.practice-box {
+    background: linear-gradient(135deg, var(--bg-teal-50) 0%, var(--bg-green-50) 100%);
+    border: 1px solid rgba(77,184,164,0.25);
+    border-left: 4px solid var(--primary);
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    padding: 20px 22px; margin: 24px 0;
+}
+.practice-box::before {
+    content: '\1F527  动手试一试'; display: block; font-weight: 700;
+    color: var(--primary-dark); font-size: 15px; margin-bottom: 10px;
+    padding-bottom: 8px; border-bottom: 1px dashed rgba(77,184,164,0.25);
+}
+.practice-box h4 { display: none; }
+.practice-box ol, .practice-box ul { margin: 8px 0 0 0; padding-left: 20px; }
+.practice-box li { color: var(--text-secondary); margin-bottom: 6px; line-height: 1.7; }
+.practice-box p { color: var(--text-secondary); margin-bottom: 8px; }
+.practice-box code {
+    background: rgba(77,184,164,0.1); padding: 1px 6px; border-radius: 3px;
+    font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--primary-dark);
+}
+
+/* ── 检验你的理解 ── */
+.self-check {
+    background: #fefce8; border: 1px solid rgba(245,158,11,0.2);
+    border-left: 4px solid #f59e0b;
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    padding: 20px 22px; margin: 24px 0;
+}
+.self-check::before {
+    content: '\2753  检验你的理解'; display: block; font-weight: 700;
+    color: #b45309; font-size: 15px; margin-bottom: 10px;
+    padding-bottom: 8px; border-bottom: 1px dashed rgba(245,158,11,0.3);
+}
+.self-check h4 { display: none; }
+.self-check ol { margin: 8px 0 0 0; padding-left: 20px; counter-reset: check-counter; list-style: none; }
+.self-check ol li { counter-increment: check-counter; position: relative; padding-left: 8px; color: var(--text-secondary); margin-bottom: 10px; line-height: 1.7; }
+.self-check ol li::before { content: 'Q' counter(check-counter); position: absolute; left: -20px; color: #d97706; font-weight: 700; font-size: 13px; }
+.self-check p { color: var(--text-secondary); margin-bottom: 6px; }
+.self-check .check-answer { color: var(--text-muted); font-size: 13px; font-style: italic; margin-top: 4px; }
+
+/* ── 编者提示 ── */
+.editor-note {
+    background: linear-gradient(135deg, #eff6ff, #f0f7ff);
+    border: 1px solid rgba(59,130,246,0.15);
+    border-left: 3px solid #3b82f6;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    padding: 12px 16px; margin: 18px 0; font-size: 14px; color: #1e40af; line-height: 1.7;
+}
+.editor-note::before {
+    content: '\1f4d6  编者提示'; display: inline-block; font-weight: 700;
+    font-size: 11px; letter-spacing: 1.5px; margin-right: 8px;
+    padding: 1px 7px; background: rgba(59,130,246,0.1); border-radius: 3px; color: #2563eb;
+}
+
+/* ── 难度标签 ── */
+.difficulty-tag { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 13px; font-weight: 600; letter-spacing: 0.5px; }
+.diff-beginner { background: #dcfce7; color: #15803d; }
+.diff-intermediate { background: #fef3c7; color: #b45309; }
+.diff-advanced { background: #fee2e2; color: #dc2626; }
+
+/* ━━━ 章节导航栏 ━━━ */
+.chapter-nav {
+    display: flex; justify-content: center; align-items: center; gap: 12px;
+    margin-top: 40px; padding: 0 20px;
+}
+.chapter-nav a {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 10px 24px; border-radius: var(--radius-md);
+    font-size: 14px; font-weight: 600; text-decoration: none;
+    transition: all 0.2s ease; cursor: pointer;
+}
+.chapter-nav .nav-prev,
+.chapter-nav .nav-next {
+    background: var(--bg-white); color: var(--primary);
+    border: 1px solid rgba(77,184,164,0.25);
+}
+.chapter-nav .nav-prev:hover,
+.chapter-nav .nav-next:hover {
+    background: var(--bg-green-50); border-color: var(--primary);
+    box-shadow: 0 2px 8px rgba(77,184,164,0.12);
+}
+.chapter-nav .nav-catalog {
+    background: var(--gradient-main); color: #fff; border: none;
+}
+.chapter-nav .nav-catalog:hover {
+    opacity: 0.9; box-shadow: 0 2px 8px rgba(77,184,164,0.25);
+}
+.chapter-nav .nav-placeholder {
+    width: 120px;
+}
+
+/* ━━━ 页脚 ━━━ */
+.page-footer {
+    text-align: center; padding: 28px 0 16px 0; color: var(--text-muted);
+    font-size: 12px; letter-spacing: 1px;
+    border-top: 1px solid var(--border-light); margin-top: 24px;
+}
+
+
+/* ━━━ 广告：章节页眉品牌文字（零占位，不影响间距） ━━━ */
+.header-brand {
+    text-align: center;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--primary);
+    letter-spacing: 2px;
+    opacity: 0.85;
+    line-height: 1;
+    padding: 0;
+    margin: 0;
+    height: 0;
+    overflow: visible;
+    position: relative;
+    top: -22px;
+    z-index: 1;
+}
+
+/* ━━━ 广告：页脚品牌行 ━━━ */
+.footer-brand {
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+/* ━━━ 广告：完整横幅 ━━━ */
+.ad-banner {
+    margin: 36px 0 0 0;
+    padding: 24px 28px;
+    background: var(--bg-gray-50);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg);
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+}
+.ad-banner::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--gradient-soft);
+}
+.ad-banner .ad-brand {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--primary-dark);
+    letter-spacing: 2px;
+    margin-bottom: 4px;
+}
+.ad-banner .ad-divider {
+    width: 60%;
+    margin: 8px auto;
+    border: none;
+    border-top: 1px dashed var(--border-default);
+}
+.ad-banner .ad-tagline {
+    font-size: 14px;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+    line-height: 1.6;
+}
+.ad-banner .ad-cta-btn {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 10px 32px;
+    background: var(--gradient-main);
+    color: #fff;
+    border-radius: 50px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    cursor: pointer;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+.ad-banner .ad-cta-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+}
+.ad-banner .ad-offers {
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.8;
+}
+.ad-banner .ad-links {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+.ad-banner .ad-links a {
+    color: var(--primary);
+    text-decoration: none;
+}
+.ad-banner .ad-links a:hover {
+    text-decoration: underline;
+}
+.ad-banner .ad-offer-highlight {
+    font-weight: 700;
+    color: var(--primary-dark);
+    font-size: 14px;
+}
+
+/* ━━━ 目录页品牌文字（hero与stats-bar之间的白色间隙，零占位） ━━━ */
+.catalog-brand {
+    text-align: center;
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 2px;
+    opacity: 0.85;
+    line-height: 1;
+    padding: 0;
+    margin: 0;
+    height: 0;
+    overflow: visible;
+    position: relative;
+    top: -16px;
+    z-index: 1;
+}
+
+@media (max-width: 768px) {
+    .header-brand { font-size: 10px; top: -15px; }
+    .ad-banner { padding: 16px 14px; }
+    .ad-banner .ad-brand { font-size: 14px; }
+    .ad-banner .ad-tagline { font-size: 13px; }
+    .ad-banner .ad-cta-btn { padding: 8px 24px; font-size: 13px; }
+    .catalog-brand { font-size: 10px; top: -11px; }
+}
+
+</style>
+</head>
+<body>
+    <div class="chapter-container">
+        <div class="chapter-content">
+<div class="chapter-header"><h2>第9章 拍照流配置与捕获</h2></div>
+        <div class="header-brand">码枢沄社 · 嵌入式体系化教程平台</div>
+
+<div class="chapter-guide">
+    <div class="guide-meta">
+      <span class="guide-meta-item"><span class="difficulty-tag diff-beginner">入门</span></span>
+      <span class="guide-meta-item"><span class="meta-icon">👤</span> 刚完成预览开发，需要实现拍照功能的工程师</span>
+      <span class="guide-meta-item"><span class="meta-icon">🔧</span> 为相机应用实现完整的拍照功能</span>
+    </div>
+    <div class="guide-body">
+      <div class="guide-learn"><div class="guide-learn-label">本章你将学到</div><ul><li>拍照流与预览流的配置差异</li><li>配置并启动拍照流的完整流程</li><li>处理拍照请求与捕获结果的回调</li></ul></div>
+      <div class="guide-concepts"><span class="guide-concepts-label">核心概念</span><span class="guide-concept-tag">拍照流</span><span class="guide-concept-tag">捕获请求</span></div>
+    </div>
+</div>
+
+<p>当用户按下快门按钮时，相机应用会向HAL层发起一个拍照请求。这个请求的配置和处理流程，与持续运行的预览流有本质区别。如果说预览流是“实时直播”，那么拍照流就是“高清抓拍”，它对图像质量、分辨率和处理延迟有更高的要求。</p>
+
+<div class="concept-block">
+<h4>拍照流是什么？</h4>
+<p><strong>生活类比</strong>：就像用专业单反相机拍摄一张高分辨率照片，需要调整光圈、快门、感光度，然后按下快门等待照片生成。<br>
+<strong>技术定义</strong>：拍照流是Camera HAL中一个专门用于捕获单帧或连拍高分辨率静态图像的输出流。它通常配置为最大传感器分辨率，并关联复杂的图像信号处理（ISP）管道。</p>
+</div>
+
+<h3>9.1 拍照流与预览流的配置差异</h3>
+<p>配置拍照流的第一步，是理解它与预览流的不同。在Android Camera2 API中，通过<code class="kw">StreamConfigurationMap</code>获取设备支持的输出格式和尺寸。拍照流通常使用<code class="num">JPEG</code>或<code class="num">YUV_420_888</code>格式，而预览流多用<code class="num">YUV_420_888</code>或<code class="num">PRIVATE</code>格式。</p>
+
+<table>
+<caption>表9-1：拍照流与预览流典型配置对比</caption>
+<thead>
+<tr><th>对比项</th><th>预览流 (Preview)</th><th>拍照流 (Still Capture)</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>主要目的</strong></td><td>实时显示取景画面</td><td>捕获高质量静态图像</td></tr>
+<tr><td><strong>典型分辨率</strong></td><td>1080P (1920x1080), 720P</td><td>最大传感器分辨率 (如 4000x3000)</td></tr>
+<tr><td><strong>输出格式</strong></td><td>YUV_420_888, PRIVATE</td><td>JPEG, YUV_420_888, RAW</td></tr>
+<tr><td><strong>帧率 (FPS)</strong></td><td>30 fps (稳定)</td><td>单次或低速连拍 (如 10 fps)</td></tr>
+<tr><td><strong>缓冲区数量</strong></td><td>3-4个 (循环使用)</td><td>2-3个 (捕获后可能被应用持有)</td></tr>
+<tr><td><strong>ISP处理管道</strong></td><td>快速预览管道 (Fast Preview)</td><td>高质量拍照管道 (High Quality Still)</td></tr>
+</tbody>
+</table>
+
+<p>实际开发中，大部分团队会为拍照流选择<code class="num">JPEG</code>格式，因为应用层可以直接使用。但HAL内部处理时，传感器输出的是RAW或YUV数据，JPEG编码是最后一步。我在项目中踩过这个坑：如果直接配置JPEG流但未正确配置底层YUV转换，会导致拍照失败或图像异常。</p>
+
+<div class="key-point">
+<h4>关键点：流配置的核心参数</h4>
+<p>配置一个输出流，本质上是向框架声明三个信息：<strong>数据格式</strong>、<strong>图像尺寸</strong>和<strong>数据用途</strong>。在<code class="func">configure_streams</code>调用中，HAL需要根据这些信息分配内部资源并建立ISP管道。</p>
+</div>
+
+<h3>9.2 拍照流配置与启动流程</h3>
+<p>拍照流的配置通常在应用切换到拍照模式时发生。一个完整的流程从应用创建捕获会话开始，到HAL返回配置结果结束。</p>
+
+<div class="arch-diagram">
+  <div class="arch-row">
+    <div class="arch-node primary">Camera App</div>
+    <span class="arch-connector">→</span>
+    <div class="arch-node secondary">Camera Framework</div>
+    <span class="arch-connector">→</span>
+    <div class="arch-node accent">Camera HAL</div>
+  </div>
+  <div class="arch-row"><span class="arch-connector">↓</span></div>
+  <div class="arch-row">
+    <div class="arch-node primary">1. createCaptureSession</div>
+    <span class="arch-connector">→</span>
+    <div class="arch-node secondary">2. configureStreams</div>
+    <span class="arch-connector">→</span>
+    <div class="arch-node accent">3. 分配Buffer, 配置Pipeline</div>
+  </div>
+  <div class="arch-row"><span class="arch-connector">↓</span></div>
+  <div class="arch-row">
+    <div class="arch-node accent">4. 返回Stream配置结果</div>
+    <span class="arch-connector">→</span>
+    <div class="arch-node secondary">5. onConfigured回调</div>
+    <span class="arch-connector">→</span>
+    <div class="arch-node primary">6. 会话就绪，可拍照</div>
+  </div>
+</div>
+
+<p>在HAL的<code class="func">camera3_device_ops_t.configure_streams</code>函数中，你需要处理传入的流列表。对于拍照流，关键操作是调用高通平台特定的接口（如<code class="func">mm_camera_map_stream</code>）将其绑定到正确的ISP通道上。这里有个隐藏的坑：拍照流和预览流可能共享同一个传感器输出，你需要确保它们的时间戳同步和缓冲区管理不冲突。</p>
+
+<pre><code><span class="cmt">// 伪代码：在 configure_streams 中处理拍照流配置</span>
+<span class="kw">static int</span> <span class="func">camera3_configure_streams</span>(<span class="kw">camera3_device_t</span> *device,
+    <span class="kw">camera3_stream_configuration_t</span> *stream_list) {
+
+    <span class="kw">for</span> (<span class="kw">int</span> i = <span class="num">0</span>; i < stream_list->num_streams; i++) {
+        <span class="kw">camera3_stream_t</span> *stream = stream_list->streams[i];
+
+        <span class="kw">if</span> (stream->stream_type == CAMERA3_STREAM_OUTPUT) {
+            <span class="kw">if</span> (stream->format == HAL_PIXEL_FORMAT_BLOB) { <span class="cmt">// JPEG 流</span>
+                <span class="cmt">// 1. 记录拍照流信息</span>
+                my_camera_obj->still_stream = stream;
+                <span class="cmt">// 2. 配置高通ISP为高质量拍照模式</span>
+                <span class="func">set_isp_mode</span>(ISP_MODE_STILL_CAPTURE);
+                <span class="cmt">// 3. 分配内部缓冲区 (尺寸通常为 stream->width * stream->height)</span>
+                <span class="func">allocate_internal_buffer</span>(&my_camera_obj->still_buf, stream);
+            }
+        }
+    }
+    <span class="kw">return</span> <span class="num">0</span>;
+}</code></pre>
+
+<div class="tip-box warning">
+<h4>常见误区</h4>
+<ul>
+<li><strong>混淆格式与尺寸</strong>：认为配置了JPEG格式，HAL就直接接收JPEG数据。实际上，传感器始终输出RAW/YUV，JPEG编码由HAL内部的软件或硬件编码器完成。</li>
+<li><strong>缓冲区分配不足</strong>：拍照流缓冲区被应用长时间持有（如进行美化处理），如果HAL只分配一个缓冲区，会导致无法进行连拍。建议至少分配2个。</li>
+<li><strong>忽略元数据配置</strong>：拍照请求需要携带正确的元数据（如AE/AF模式、JPEG质量参数）。如果HAL未正确处理这些元数据，照片的曝光、对焦效果可能不符合预期。</li>
+</ul>
+</div>
+
+<h3>9.3 处理拍照捕获请求</h3>
+<div class="concept-block">
+<h4>捕获请求是什么？</h4>
+<p><strong>生活类比</strong>：就像给摄影师下达的拍摄指令单，上面写明了“用F2.8光圈、1/100秒快门、ISO 100拍一张”。<br>
+<strong>技术定义</strong>：捕获请求是应用向HAL发起的一个包含目标输出流、元数据设置和缓冲区信息的指令包，用于触发一次图像捕获操作。</p>
+</div>
+
+<p>当用户按下快门，应用会构造一个<code class="kw">CaptureRequest</code>并提交。HAL在<code class="func">process_capture_request</code>回调中接收它。对于拍照请求，你需要：</p>
+<ol>
+<li><strong>解析请求中的元数据</strong>：获取JPEG质量、方向、3A设置等参数。</li>
+<li><strong>将请求排入队列</strong>：高通的底层驱动通常通过<code class="func">mm_camera_queue_buf</code>将请求发送给ISP管道。</li>
+<li><strong>触发传感器捕获</strong>：如果是单拍，触发一次传感器曝光；如果是连拍，启动高速捕获序列。</li>
+</ol>
+
+<div class="flowchart">
+  <div class="flow-step">收到拍照CaptureRequest</div><span class="flow-arrow">→</span>
+  <div class="flow-step">解析JPEG质量等元数据</div><span class="flow-arrow">→</span>
+  <div class="flow-step">配置ISP拍照参数</div><span class="flow-arrow">→</span>
+  <div class="flow-step">触发传感器曝光</div><span class="flow-arrow">→</span>
+  <div class="flow-step">数据经ISP处理</div><span class="flow-arrow">→</span>
+  <div class="flow-step">YUV转JPEG编码</div><span class="flow-arrow">→</span>
+  <div class="flow-step">填充Buffer并返回结果</div>
+</div>
+
+<p>如果你在日志中看到错误“<code class="str">NO_MEMORY</code>”或“<code class="str">MAX_RESOLUTION</code>”，大概率是拍照流的缓冲区分配失败或请求的分辨率超出了传感器支持的最大值。我在调试骁龙888平台的48MP模式时就遇到过后者，需要检查<code class="func">get_camera_info</code>返回的能力集是否正确。</p>
+
+<div class="editor-note">
+<p><strong>编者提示</strong>：捕获请求中复杂的元数据（如AE锁定、AF触发）如何影响拍照效果？这涉及到3A算法的控制逻辑。我们将在第12章《3A算法集成与控制》中深入剖析。</p>
+</div>
+
+<h3>9.4 返回拍照结果与JPEG生成</h3>
+<p>图像数据经过ISP处理后，HAL需要将最终结果填充到应用提供的缓冲区，并通过<code class="func">process_capture_result</code>回调返回。对于JPEG流，关键步骤是编码。</p>
+
+<div class="scenario-grid">
+  <div class="scenario-card blue"><h4>软件JPEG编码</h4><ul><li><strong>实现</strong>：使用libjpeg-turbo等库在CPU上编码。</li><li><strong>性能</strong>：编码一张1200万像素照片约需80-150ms (骁龙865)。</li><li><strong>适用</strong>：早期平台或对功耗不敏感的场景。</li></ul></div>
+  <div class="scenario-card green"><h4>硬件JPEG编码</h4><ul><li><strong>实现</strong>：调用高通Hexagon DSP或专用编码器。</li><li><strong>性能</strong>：编码延迟可降至20ms以内，功耗更低。</li><li><strong>适用</strong>：现代高通平台（骁龙6系及以上）的默认方案。</li></ul></div>
+</div>
+
+<p>我推荐使用硬件编码。在高通HAL中，通常通过<code class="func">mm_jpeg_interface_t</code>系列API调用硬件编码器。你需要将ISP处理后的YUV数据、JPEG质量参数（通常从元数据的<code class="num">ANDROID_JPEG_QUALITY</code>键获取，范围1-100）以及缩略图信息一起传入。</p>
+
+<pre><code><span class="cmt">// 伪代码：填充拍照结果</span>
+<span class="kw">void</span> <span class="func">return_still_capture_result</span>(<span class="kw">camera3_capture_result_t</span> *result) {
+    result->frame_number = request_frame_number;
+    result->num_output_buffers = <span class="num">1</span>;
+    result->output_buffers = &capture_buffer;
+
+    <span class="cmt">// 关键：必须包含结果元数据</span>
+    <span class="kw">camera_metadata_t</span> *result_metadata = <span class="func">construct_capture_result_metadata</span>();
+    <span class="func">update_metadata</span>(result_metadata, ANDROID_SENSOR_TIMESTAMP, &sensor_ts);
+    <span class="func">update_metadata</span>(result_metadata, ANDROID_JPEG_SIZE, &jpeg_data_size); <span class="cmt">// JPEG文件大小</span>
+    result->result = result_metadata;
+
+    <span class="func">camera3_device_ops_t.process_capture_result</span>(device, result);
+}</code></pre>
+
+<p>返回结果时，务必在元数据中设置<code class="num">ANDROID_JPEG_SIZE</code>，告知应用JPEG数据的有效长度。否则，应用可能读取到未初始化的缓冲区尾部数据，导致图片损坏。</p>
+
+<div class="tip-box">
+<h4>实战技巧：处理连拍</h4>
+<p>连拍（Burst Capture）本质上是快速连续提交多个拍照请求。HAL需要：1) 保持ISP管道处于高速就绪状态；2) 管理好多个请求的缓冲区队列，避免覆盖；3) 确保每个结果与正确的<code class="kw">frame_number</code>对应。高通平台通常有“批量请求”优化接口来提升连拍性能。</p>
+</div>
+
+<div class="practice-box">
+<h4>动手试一试</h4>
+<p>在模拟器或开发板上，修改HAL代码，实现一个最简单的拍照功能：</p>
+<ol>
+<li>在<code class="func">configure_streams</code>中，识别出格式为<code class="num">HAL_PIXEL_FORMAT_BLOB</code>的输出流，将其标记为拍照流。</li>
+<li>在<code class="func">process_capture_request</code>中，当收到指向该拍照流的请求时，不要进行实际图像处理，而是直接向应用提供的缓冲区填充一个预设的、小的JPEG文件数据（例如一个纯色图片）。</li>
+<li>在返回结果的元数据中，正确设置<code class="num">ANDROID_JPEG_SIZE</code>为你填充的数据大小。</li>
+</ol>
+<p>完成以上步骤后，在相机应用中切换到拍照模式并按下快门，你应该能在相册中看到这张预设的图片。这个练习能帮你理清拍照请求与结果返回的数据通路。</p>
+</div>
+
+<div class="self-check">
+<h4>检验你的理解</h4>
+<ol>
+<li>如果相机应用同时配置了预览流（YUV格式）和拍照流（JPEG格式），HAL内部需要为这两个流分别建立独立的ISP处理管道吗？为什么？</li>
+<li>在返回JPEG拍照结果时，除了图像数据本身，为什么必须通过元数据提供<code class="num">ANDROID_JPEG_SIZE</code>？如果忘记设置，可能会导致什么现象？</li>
+<li>当用户进行10张连拍时，HAL的<code class="func">process_capture_request</code>函数会被调用10次，还是一次？捕获结果回调<code class="func">process_capture_result</code>又应该被调用多少次？</li>
+</ol>
+</div>
+
+<div class="summary-box">
+<h3>本章小结</h3>
+<ul>
+<li><strong>拍照流用于捕获高分辨率静态图像</strong>，通常配置为JPEG格式和最大传感器分辨率，其ISP处理管道比预览流更复杂，追求画质而非速度。</li>
+<li><strong>配置拍照流的核心</strong>是在<code class="func">configure_streams</code>中正确识别流类型，并调用平台接口将其绑定到高质量的ISP通道，同时分配足够的内部缓冲区。</li>
+<li><strong>处理拍照请求</strong>需要解析元数据（如JPEG质量），触发传感器曝光，并管理图像数据经ISP处理、最终编码为JPEG并填充到输出缓冲区的完整流程。</li>
+<li><strong>返回拍照结果时</strong>，必须附带包含时间戳和JPEG文件大小等信息的元数据，确保应用能正确解析图像数据。</li>
+</ul>
+</div>
+
+</div>
+        
+        <div class="ad-banner">
+    <div class="ad-brand">码枢沄社 · 嵌入式体系化教程平台</div>
+    <hr class="ad-divider">
+    <div class="ad-tagline">2000+ 实战教程 · STM32 / Linux / RTOS / 汽车电子 / 物联网…</div>
+    <a class="ad-cta-btn" href="https://link3.cc/embedded?channel=1" target="_blank" style="text-decoration:none;color:#fff;">查看全部课程</a>
+    <div class="ad-links">所有资料：<a href="https://docs.qq.com/sheet/DSUtEQUFRZ0FIT3p2?tab=BB08J2" target="_blank">https://docs.qq.com/sheet/DSUtEQUFRZ0FIT3p2?tab=BB08J2</a> &nbsp;|&nbsp; 官方网站：<a href="https://link3.cc/embedded?channel=9" target="_blank">https://link3.cc/embedded?channel=9</a></div>
+</div>
+        <div class="chapter-nav">
+            <a href="08.html" class="nav-prev">&larr; 上一章</a>
+            <a href="00.html" class="nav-catalog">返回目录</a>
+            <a href="10.html" class="nav-next">下一章 &rarr;</a>
+        </div>
+        <div class="page-footer">
+            <div class="footer-brand">码枢沄社 · 嵌入式体系化教程平台</div>
+            — 高通Camera HAL层开发项目实战 · 第9章 —
+        </div>
+    </div>
+</body>
+</html>
